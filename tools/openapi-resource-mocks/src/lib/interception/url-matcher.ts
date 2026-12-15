@@ -1,11 +1,14 @@
 import { pageHref } from './transport-utils';
 
 export interface EndpointRule {
-  /** Any casing; compared case-insensitively. */
+  /** Any casing; compared case-insensitively. `*` matches every method. */
   method: string;
   /** Absolute (`https://api.example.com/v2`) or relative to the page (`/api`, `''`). */
   baseUrl: string;
-  /** OpenAPI path template, e.g. `/pet/{petId}`. */
+  /**
+   * OpenAPI path template, e.g. `/pet/{petId}`. Also takes wildcards, which are not path parameters: `*` matches one
+   * segment, `**` any number of them (none included), e.g. `/orders/*` or `/admin/**`.
+   */
   path: string;
 }
 
@@ -16,8 +19,10 @@ export interface EndpointMatch {
 }
 
 export interface EndpointMatcher {
-  /** Number of literal path segments: `/pet/findByStatus` (2) outranks `/pet/{petId}` (1). */
+  /** Number of literal path segments: `/pet/findByStatus` (2) outranks `/pet/{petId}` (1) and `/pet/*` (1). */
   readonly specificity: number;
+  /** The rule's method is `*`: at equal specificity, a rule for the exact method wins. */
+  readonly anyMethod: boolean;
   match(method: string, url: string): EndpointMatch | null;
 }
 
@@ -35,9 +40,13 @@ function safeDecode(text: string): string {
 
 export function compileEndpointRule(rule: EndpointRule): EndpointMatcher {
   const method = rule.method.toUpperCase();
+  const anyMethod = method === '*';
   const segments = rule.path.split('/').filter((s) => s.length > 0);
   const isParam = (s: string): boolean => s.startsWith('{') && s.endsWith('}');
-  const template = segments.map((s) => (isParam(s) ? '([^/]+)' : escapeRegExp(s))).join('/');
+  const isWildcard = (s: string): boolean => s === '*' || s === '**';
+  const template = segments
+    .map((s) => (s === '**' ? '(?:/[^/]+)*' : '/' + (isParam(s) ? '([^/]+)' : s === '*' ? '[^/]+' : escapeRegExp(s))))
+    .join('');
 
   // The base URL is resolved on every match: a relative one depends on the page location, which
   // is not final while an injected script runs at document start.
@@ -47,9 +56,10 @@ export function compileEndpointRule(rule: EndpointRule): EndpointMatcher {
   };
 
   return {
-    specificity: segments.filter((s) => !isParam(s)).length,
+    specificity: segments.filter((s) => !isParam(s) && !isWildcard(s)).length,
+    anyMethod,
     match(requestMethod, url) {
-      if (requestMethod.toUpperCase() !== method) return null;
+      if (!anyMethod && requestMethod.toUpperCase() !== method) return null;
       let target: URL;
       let base: { origin: string; pathname: string };
       try {
@@ -59,7 +69,7 @@ export function compileEndpointRule(rule: EndpointRule): EndpointMatcher {
         return null;
       }
       if (target.origin !== base.origin) return null;
-      const pattern = new RegExp(`^${escapeRegExp(base.pathname)}/${template}/?$`);
+      const pattern = new RegExp(`^${escapeRegExp(base.pathname)}${template}/?$`);
       const found = pattern.exec(target.pathname);
       if (!found) return null;
 

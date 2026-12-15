@@ -31,6 +31,9 @@ export function patchXhr(target: { XMLHttpRequest: typeof XMLHttpRequest }, runt
     private _headers: Record<string, string> = {};
     private _interception?: Interception;
     private _mock?: MockResponse;
+    /** Failed without a response (a mocked network error, or the `timeout` passed): status 0, readyState 4. */
+    private _failed = false;
+    private _timer?: ReturnType<typeof setTimeout>;
 
     override open(method: string, url: string | URL, async?: boolean, username?: string | null, password?: string | null): void {
       this._request = { method, url: String(url) };
@@ -38,6 +41,8 @@ export function patchXhr(target: { XMLHttpRequest: typeof XMLHttpRequest }, runt
       this._interception?.cancel();
       this._interception = undefined;
       this._mock = undefined;
+      this._failed = false;
+      this._clearTimer();
       if (async === undefined) super.open(method, url);
       else super.open(method, url, async, username, password);
     }
@@ -61,20 +66,44 @@ export function patchXhr(target: { XMLHttpRequest: typeof XMLHttpRequest }, runt
       if (!interception) return this._sendReal(body);
 
       this._interception = interception;
+      // The native timer never starts for a request that does not reach the network: run it here.
+      if (this.timeout > 0) {
+        this._timer = setTimeout(() => {
+          if (this._interception !== interception) return;
+          interception.cancel();
+          this._interception = undefined;
+          this._fail('timeout');
+        }, this.timeout);
+      }
       interception.onProgress((progress) => {
         const init = { lengthComputable: progress.total !== undefined, loaded: progress.loaded, total: progress.total ?? 0 };
         (progress.type === 'upload' ? this.upload : this).dispatchEvent(new ProgressEvent('progress', init));
       });
       void interception.result.then((result) => {
-        if (this._interception !== interception) return; // aborted or re-opened meanwhile
+        if (this._interception !== interception) return; // aborted, timed out or re-opened meanwhile
         this._interception = undefined;
+        this._clearTimer();
         if (result === 'passthrough') return this._sendReal(body);
+        if (result === 'network-error') return this._fail('error');
         this._mock = result;
         const size = typeof result.body === 'string' ? result.body.length : 0;
         this.dispatchEvent(new Event('readystatechange'));
         this.dispatchEvent(new ProgressEvent('load', { lengthComputable: true, loaded: size, total: size }));
         this.dispatchEvent(new ProgressEvent('loadend', { lengthComputable: true, loaded: size, total: size }));
       });
+    }
+
+    /** Ends the request without a response, firing `error` or `timeout`, as the platform does. */
+    private _fail(type: 'error' | 'timeout'): void {
+      this._failed = true;
+      this.dispatchEvent(new Event('readystatechange'));
+      this.dispatchEvent(new ProgressEvent(type));
+      this.dispatchEvent(new ProgressEvent('loadend'));
+    }
+
+    private _clearTimer(): void {
+      if (this._timer !== undefined) clearTimeout(this._timer);
+      this._timer = undefined;
     }
 
     /** Performs the real request and shows its response to the runtime. */
@@ -105,6 +134,7 @@ export function patchXhr(target: { XMLHttpRequest: typeof XMLHttpRequest }, runt
     }
 
     override abort(): void {
+      this._clearTimer();
       if (this._interception) {
         this._interception.cancel();
         this._interception = undefined;
@@ -115,10 +145,11 @@ export function patchXhr(target: { XMLHttpRequest: typeof XMLHttpRequest }, runt
     }
 
     override get readyState(): number {
-      return this._mock ? 4 : super.readyState;
+      return this._mock || this._failed ? 4 : super.readyState;
     }
 
     override get status(): number {
+      if (this._failed) return 0;
       return this._mock ? this._mock.status : super.status;
     }
 
