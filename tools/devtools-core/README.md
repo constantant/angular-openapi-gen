@@ -37,6 +37,20 @@ published. The service worker, the page script and the panels all use it; it is 
 - `endpointsFromRules(rules)` / `playwrightPlan` / `toPlaywrightSpec` / `toVitestSnippet` / `toPack`: what a page runs,
   written as a Playwright test, `mockEndpoint` providers or a pack. The v2 e2e checks that the Playwright plan answers
   byte for byte as the extension did.
+- `operationIndex(packs, pageUrl, bases?)` / `findIndexedOperation` / `schemaForStatus` / `checkValue` / `driftOf` /
+  `checkPack`: the contract. A real JSON answer is matched to its operation (method and path template under the
+  pack's base; the most literal template of a pack wins, the first pack with a schema decides) and checked against the
+  response schema for its status (exact code, `2XX`, `default`) with `@cfworker/json-schema`'s `Validator`; problems
+  come as readable paths (`items[2].price`), leaf problems only, at most `MAX_PROBLEMS`. `checkPack` lists situations
+  whose own answers no longer fit their pack's schemas (stale). `toJsonSchema` rewrites OAS `nullable` and v1's
+  `#/definitions/` refs.
+- `valueDiff(real, mock)` / `mockValueFor(packs, packId, operationId, status)`: where a real answer differs in shape
+  from what a pack mocks the operation with (missing, extra, other type; values too with `values: true`).
+- `migrateV1(stored)` / `v1ScenarioToPack(scenario, packs, bases)` / `isV1Scenario` (`V1_KEYS`): version 1's storage
+  as packs — one per spec (`v1-<specId>`, its base as an environment, its response schemas and components), a
+  situation per panel-managed endpoint with an answer set ("…: as set in v1") or in catch mode (a breakpoint), and a
+  "Scenarios (from v1)" pack with a situation per saved scenario. A v1 scenario file is turned into a pack by looking
+  its keys up in the site's packs. What cannot be placed (no method or path known) is listed in `skipped`.
 - `shell-messages.ts`: the extension's own messages — panel requests (`get-site`, `enable-site`, `add-pack`,
   `set-situation`, `set-base`, `all-off`, `set-demo`, `set-preview`, `set-chaos`, `open-replay`, …), the service worker's notices, what a page is told to
   apply, port names and `sitePattern(origin)`.

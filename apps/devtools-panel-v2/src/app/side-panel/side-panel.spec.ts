@@ -201,4 +201,49 @@ describe('SidePanel', () => {
       'Reload the page to start mocking it.',
     );
   });
+
+  it('says once that version 1 data was moved, until dismissed', async () => {
+    await open({
+      v1Migration: {
+        at: 5,
+        packs: ['v1-petstore', 'v1-scenarios'],
+        skipped: ['ORPHAN: v1 did not know its address'],
+      },
+    });
+    expect(testId('v1-migrated')?.textContent).toContain('2 packs');
+    expect(testId('v1-migrated')?.textContent).toContain('ORPHAN');
+    testId('v1-dismiss')?.click();
+    await render();
+    expect(testId('v1-migrated')).toBeNull();
+    expect(localStorage.getItem('oarm-v2:v1-notice-dismissed')).toBe('5');
+  });
+
+  it('flags situations whose answers no longer fit their pack', async () => {
+    await open({
+      packs: [
+        {
+          ...SHOP_PACK,
+          operations: {
+            getCart: {
+              responses: { '200': { type: 'object', required: ['items'] } },
+            },
+          },
+          situations: SHOP_PACK.situations.map((s) =>
+            s.id === 'cart:empty'
+              ? {
+                  ...s,
+                  rules: s.rules.map((r) => ({
+                    ...r,
+                    action: { value: { lines: [] } },
+                    operation: { operationId: 'getCart' },
+                  })),
+                }
+              : s,
+          ),
+        },
+      ],
+    });
+    expect(testId('stale-situations')?.textContent).toContain('1 situation');
+    expect(testId('stale-situations')?.textContent).toContain('Empty cart');
+  });
 });

@@ -14,7 +14,12 @@ import type {
   TrafficEntry,
   TrafficOutcome,
 } from '@constantant/openapi-resource-mocks/runtime';
-import { responseSchemaFor } from '@angular-openapi-gen/devtools-core';
+import {
+  mockValueFor,
+  responseSchemaFor,
+  valueDiff,
+} from '@angular-openapi-gen/devtools-core';
+import { CONTRACT_STORE } from '../contract-store';
 import { ValueEditor } from '../editor/value-editor';
 import { RUNTIME_STORE } from '../runtime-store';
 import { SITE_STORE } from '../site-store';
@@ -51,6 +56,7 @@ export class TrafficView {
   protected readonly S = S;
   protected readonly runtime = inject(RUNTIME_STORE);
   private readonly site = inject(SITE_STORE);
+  protected readonly contract = inject(CONTRACT_STORE);
   /** A rule was made or changed for a request: the panel can show it. */
   readonly ruleChanged = output<string>();
 
@@ -79,6 +85,35 @@ export class TrafficView {
   protected readonly selected = computed(() =>
     this.runtime.traffic().find((entry) => entry.id === this.selectedId()),
   );
+  /** The selected real answer against its spec, and against what the pack mocks it with. */
+  protected readonly selectedDrift = computed(() => {
+    const entry = this.selected();
+    return entry ? this.contract.drifts().get(entry.id) : undefined;
+  });
+  protected readonly selectedDiff = computed(() => {
+    const entry = this.selected();
+    const drift = this.selectedDrift();
+    if (
+      !entry ||
+      !drift ||
+      entry.status === undefined ||
+      !entry.response ||
+      !('value' in entry.response)
+    )
+      return undefined;
+    const mock = mockValueFor(
+      this.site.packs()?.packs ?? [],
+      drift.packId,
+      drift.operationId,
+      entry.status,
+    );
+    return mock
+      ? {
+          situation: mock.situation,
+          differences: valueDiff(entry.response.value, mock.value),
+        }
+      : undefined;
+  });
   protected readonly selectedRule = computed(() => {
     const key = this.selected()?.key;
     return key

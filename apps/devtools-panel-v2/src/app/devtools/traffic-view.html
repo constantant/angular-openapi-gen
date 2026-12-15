@@ -70,7 +70,12 @@
         }}</span>
         <span class="method">{{ entry.method }}</span>
         <span class="url" [title]="entry.url">{{ short(entry.url) }}</span>
-        <span class="status">{{ entry.status ?? '' }}</span>
+        <span class="status"
+          >{{ entry.status ?? '' }}
+          @if (contract.drifts().get(entry.id)?.problems?.length) {
+            <span class="drift" data-field="drift" [title]="S.drift">⚠</span>
+          }
+        </span>
         <span class="time">{{
           entry.durationMs !== undefined ? entry.durationMs + ' ms' : ''
         }}</span>
@@ -120,6 +125,46 @@
           <span class="warning">{{ entry.error }}</span>
         }
       </p>
+
+      @if (selectedDrift(); as drift) {
+        <section
+          class="contract"
+          data-testid="drift"
+          [attr.data-fits]="drift.problems.length === 0"
+        >
+          <p class="muted">
+            {{ S.driftChecked(drift.operationId, drift.responseKey) }}
+          </p>
+          @if (drift.problems.length === 0) {
+            <p>{{ S.driftFits }}</p>
+          } @else {
+            <p class="warning">{{ S.driftHint }}</p>
+            <ul>
+              @for (problem of drift.problems; track $index) {
+                <li [attr.data-path]="problem.path">
+                  <code>{{ problem.path || S.bodyRoot }}</code>
+                  {{ problem.message }}
+                </li>
+              }
+            </ul>
+          }
+          @if (selectedDiff(); as diff) {
+            <details data-testid="mock-diff">
+              <summary>
+                {{ S.diffTitle(diff.situation, diff.differences.length) }}
+              </summary>
+              <ul>
+                @for (d of diff.differences; track $index) {
+                  <li [attr.data-kind]="d.kind" [attr.data-path]="d.path">
+                    <code>{{ d.path || S.bodyRoot }}</code>
+                    {{ S.diffKind[d.kind] }}
+                  </li>
+                }
+              </ul>
+            </details>
+          }
+        </section>
+      }
 
       @if (entry.outcome === 'held') {
         <form

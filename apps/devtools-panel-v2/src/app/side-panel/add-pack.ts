@@ -1,4 +1,8 @@
 import { Component, inject, input, output, signal } from '@angular/core';
+import {
+  isV1Scenario,
+  v1ScenarioToPack,
+} from '@angular-openapi-gen/devtools-core';
 import { SITE_STORE } from '../site-store';
 import { S } from '../strings';
 
@@ -105,6 +109,23 @@ export class AddPack {
     } catch {
       this.store.showError(S.notJson(from));
       return false;
+    }
+    if (isV1Scenario(pack)) {
+      // A scenario file from version 1: its keys are found in the site's packs.
+      const state = this.store.packs();
+      const bases: Record<string, string | undefined> = {};
+      for (const [id, resolved] of Object.entries(state?.bases ?? {}))
+        bases[id] = resolved?.base;
+      const converted = v1ScenarioToPack(pack, state?.packs ?? [], bases);
+      if (converted.pack.situations[0].rules.length === 0) {
+        this.store.showError(S.v1ScenarioEmpty(converted.skipped));
+        return false;
+      }
+      this.store.addPack(converted.pack);
+      if (converted.skipped.length > 0)
+        this.store.showError(S.v1ScenarioSkipped(converted.skipped));
+      this.done.emit();
+      return true;
     }
     this.store.addPack(pack);
     this.done.emit();

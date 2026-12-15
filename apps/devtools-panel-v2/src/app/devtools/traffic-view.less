@@ -35,7 +35,7 @@
 
 .row {
   display: grid;
-  grid-template-columns: 72px 52px minmax(0, 1fr) 40px 64px;
+  grid-template-columns: 72px 52px minmax(0, 1fr) 56px 64px;
   gap: 6px;
   align-items: center;
   height: 26px;
@@ -198,4 +198,30 @@ summary {
 
 .warning {
   color: var(--error-fg);
+}
+
+.drift {
+  color: var(--error-fg);
+  font-weight: 600;
+}
+
+.contract {
+  display: grid;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+
+  &[data-fits='false'] {
+    background: var(--warning-bg);
+  }
+
+  p,
+  ul {
+    margin: 0;
+  }
+
+  ul {
+    padding-left: 18px;
+  }
 }

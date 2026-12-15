@@ -1,0 +1,61 @@
+<section data-testid="contract">
+  <h3>{{ S.contractTitle }}</h3>
+  @for (op of contract.operations(); track op.packId + op.operationId) {
+    <details
+      class="operation"
+      data-testid="contract-operation"
+      [attr.data-operation]="op.operationId"
+      [attr.data-drifted]="op.drifted"
+      [open]="op.drifted > 0"
+    >
+      <summary>
+        <code>{{ op.operationId }}</code>
+        <span [class.warning]="op.drifted > 0">{{
+          S.contractOperation(op.checked, op.drifted)
+        }}</span>
+      </summary>
+      @if (op.last; as last) {
+        <p class="muted">
+          <code>{{ last.entry.method }} {{ last.entry.url }}</code> →
+          {{ last.entry.status }}
+        </p>
+        <ul>
+          @for (problem of last.drift.problems; track $index) {
+            <li [attr.data-path]="problem.path">
+              <code>{{ problem.path || S.bodyRoot }}</code>
+              {{ problem.message }}
+            </li>
+          }
+        </ul>
+      }
+    </details>
+  } @empty {
+    <p class="muted" data-testid="contract-empty">{{ S.contractEmpty }}</p>
+  }
+</section>
+
+<section data-testid="pack-check">
+  <h3>{{ S.packCheckTitle }}</h3>
+  @for (answer of contract.stale(); track $index) {
+    <details
+      class="operation"
+      data-testid="stale-answer"
+      [attr.data-situation]="answer.situationId"
+    >
+      <summary>
+        {{ answer.title }} <code>{{ answer.operationId }}</code>
+        <span class="muted">{{ answer.status }}</span>
+      </summary>
+      <ul>
+        @for (problem of answer.problems; track $index) {
+          <li>
+            <code>{{ problem.path || S.bodyRoot }}</code>
+            {{ problem.message }}
+          </li>
+        }
+      </ul>
+    </details>
+  } @empty {
+    <p class="muted">{{ S.packCheckEmpty }}</p>
+  }
+</section>
