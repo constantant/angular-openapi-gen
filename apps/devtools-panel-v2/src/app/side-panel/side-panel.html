@@ -63,6 +63,22 @@
     @if (!store.pageConnected()) {
       <p class="hint" data-testid="reload-hint">{{ S.reloadHint }}</p>
     }
+    @if (v1Notice(); as migration) {
+      <section class="notice" data-testid="v1-migrated" role="status">
+        <p>{{ S.v1Migrated(migration.packs.length) }}</p>
+        @if (migration.skipped.length > 0) {
+          <p class="muted">{{ S.v1MigratedSkipped(migration.skipped) }}</p>
+        }
+        <button
+          type="button"
+          class="quiet"
+          data-testid="v1-dismiss"
+          (click)="dismissV1Notice(migration.at)"
+        >
+          {{ S.dismiss }}
+        </button>
+      </section>
+    }
     @if (store.packs()?.problems; as problems) {
       @if (problems.length > 0) {
         <section class="problems" data-testid="problems">
@@ -107,6 +123,12 @@
         @if (activeElsewhere() > 0) {
           <p class="hint" data-testid="other-packs-on">
             {{ S.otherPacksOn(activeElsewhere()) }}
+          </p>
+        }
+        @if (stale().length > 0) {
+          <p class="hint" data-testid="stale-situations" [title]="S.staleHint">
+            {{ S.staleSituations(stale().length) }}
+            <span class="muted">{{ staleTitles() }}</span>
           </p>
         }
         <app-api-location

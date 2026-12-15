@@ -7,6 +7,7 @@ import {
   signal,
 } from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { checkPack } from '@angular-openapi-gen/devtools-core';
 import { SITE_STORE } from '../site-store';
 import { S } from '../strings';
 import { AddPack } from './add-pack';
@@ -18,6 +19,7 @@ import { SituationList } from './situation-list';
 import { StateGallery } from './state-gallery';
 
 const PICKED_KEY = 'oarm-v2:picked-pack:';
+const V1_NOTICE_KEY = 'oarm-v2:v1-notice-dismissed';
 
 /**
  * The everyday panel, opened from the toolbar icon: is API Mocks on for this site, which situations of which pack
@@ -83,6 +85,39 @@ export class SidePanel {
     () =>
       (this.store.packs()?.setup.active.length ?? 0) - this.activeInPack().size,
   );
+
+  /** Situations of the pack shown whose answers no longer fit the pack's schemas. */
+  protected readonly stale = computed(() => {
+    const pack = this.pack();
+    if (!pack) return [];
+    return [...new Set(checkPack(pack).map((s) => s.situationId))];
+  });
+  protected readonly staleTitles = computed(() => {
+    const pack = this.pack();
+    const ids = new Set(this.stale());
+    return (
+      pack?.situations
+        .filter((s) => ids.has(s.id))
+        .map((s) => s.title)
+        .join('; ') ?? ''
+    );
+  });
+
+  /** The one-time note that version 1's data was moved, until dismissed. */
+  private readonly v1Dismissed = signal(
+    Number(localStorage.getItem(V1_NOTICE_KEY) ?? 0),
+  );
+  protected readonly v1Notice = computed(() => {
+    const migration = this.store.packs()?.v1Migration;
+    return migration && migration.at !== this.v1Dismissed()
+      ? migration
+      : undefined;
+  });
+
+  protected dismissV1Notice(at: number): void {
+    localStorage.setItem(V1_NOTICE_KEY, String(at));
+    this.v1Dismissed.set(at);
+  }
 
   constructor() {
     effect(() => {

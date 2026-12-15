@@ -106,6 +106,12 @@ a banner says when requests are waiting for an answer.
   app decides per request are left out, and the panel lists them. Open a replay first to export what a tester saw.
 - **Add from cURL** (Rules): paste a command ("Copy as cURL"); it adds a rule for its method and path, which reaches the
   real API until you set an answer.
+- **Contract**: real answers checked against the response schemas of the site's packs (packs generated with
+  `--emitPack` carry them). A Traffic row whose real answer does not fit gets a ⚠ next to its status; its inspector
+  says which operation and response it was checked against, lists the problems by path (`[0].name`: required) and
+  how the answer differs in shape from what the pack mocks the operation with. The Contract tab sums it up per
+  operation (checked, not as the spec says, the last problems) and lists situations whose own answers no longer fit
+  their pack (also shown in the side panel). Only JSON answers kept by the traffic log (up to 256 KB) are checked.
 - **Situations**: the side panel, inside DevTools.
 
 It runs in three modes:
@@ -115,8 +121,19 @@ It runs in three modes:
 - `app/app.html?surface=devtools&loopback=NAME`: no extension at all; talks over a `BroadcastChannel` to a page of the
   same origin that runs the runtime (`e2e/fixtures/loopback.html`). Handy for working on the panel without DevTools.
 
-Not yet: importing a spec, validating a body against its schema, AI and a code editor (v1 has them; they are phase
-8, Contract), and keeping a panel-made rule across reloads.
+Not yet: importing a spec directly (packs bring the schemas), AI generation and a code editor (v1 has them), and
+keeping a panel-made rule across reloads.
+
+## Moving from version 1
+
+When this extension runs with version 1's storage (that is, once it ships as the same Chrome Web Store item and
+replaces v1), the service worker moves v1's data on first use (`migrateV1`): a pack per spec, `v1-<specId>`, with v1's
+base URL, response schemas, and a situation per panel-managed endpoint that had an answer or catch mode; a pack
+"Scenarios (from v1)" with v1's saved scenarios. Nothing is switched on. v1's keys stay as they were; v1's catch
+modes (`oarm_catch_*` in session storage) are dropped. The side panel says once what was moved and what was left out.
+While both extensions are installed side by side (as now, in preview) their storage is separate and nothing moves;
+a scenario exported from v1's Scenarios dialog can be added with **Add a pack** → file: its keys are found in the
+site's packs (the generated starter pack has every operation's key).
 
 ## Build, load, test
 

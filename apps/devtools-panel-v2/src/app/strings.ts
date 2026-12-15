@@ -252,6 +252,49 @@ export const S = {
   exportSkipped: (n: number) =>
     n === 1 ? '1 rule was left out:' : `${n} rules were left out:`,
 
+  // Version 1.
+  v1Migrated: (packs: number) =>
+    `Your mocks and scenarios from version 1 were moved into ${packs === 1 ? '1 pack' : `${packs} packs`} (named “from v1”).`,
+  v1MigratedSkipped: (keys: readonly string[]) =>
+    `Left out, because version 1 did not know where they are: ${keys.join(', ')}.`,
+  v1ScenarioEmpty: (keys: readonly string[]) =>
+    `None of this scenario’s endpoints (${keys.join(', ') || 'none'}) is in a pack of this site. Add the pack of their API first.`,
+  v1ScenarioSkipped: (keys: readonly string[]) =>
+    `The scenario was added without ${keys.join(', ')}: no pack of this site has them.`,
+  dismiss: 'Dismiss',
+
+  // Contract (spec vs. what the API answers).
+  staleSituations: (n: number) =>
+    n === 1
+      ? '1 situation does not match the API description any more.'
+      : `${n} situations do not match the API description any more.`,
+  staleHint: 'Developers can see why in the DevTools panel’s Contract tab.',
+  drift: 'Not as the spec says',
+  driftHint: 'The real API answered something its spec does not describe.',
+  driftChecked: (operationId: string, key: string) =>
+    `Checked against ${operationId}, response ${key}.`,
+  driftFits: 'Fits the spec.',
+  bodyRoot: '(the body)',
+  tabContract: 'Contract',
+  contractTitle: 'What the real API answered, against its spec',
+  contractEmpty:
+    'No real answer could be checked yet: it needs a pack with response schemas (generated with --emitPack) and a request to one of its operations.',
+  contractOperation: (checked: number, drifted: number) =>
+    `${checked} checked, ${drifted} not as the spec says`,
+  packCheckTitle: 'Situations that do not fit their own pack’s schemas',
+  packCheckEmpty: 'Every situation fits its pack’s schemas.',
+  valueDoesNotFit: 'This answer does not fit the spec:',
+  diffTitle: (situation: string, n: number) =>
+    n === 0
+      ? `Same shape as “${situation}”.`
+      : `${n === 1 ? '1 difference' : `${n} differences`} from “${situation}”`,
+  diffKind: {
+    missing: 'is in the mock, not in the real answer',
+    extra: 'is in the real answer, not in the mock',
+    type: 'has another type in the real answer',
+    value: 'has another value',
+  } as Record<'missing' | 'extra' | 'type' | 'value', string>,
+
   // Import (developers' panel).
   fromCurl: 'Add from cURL',
   curlLabel: 'cURL command',

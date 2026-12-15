@@ -9,9 +9,11 @@ import {
   emptySnapshot,
   fakeShell,
   last,
+  packsState,
   site,
   type FakeShell,
 } from '../../testing/fakes';
+import type { Pack } from '@angular-openapi-gen/devtools-core';
 import { DevtoolsPanel } from './devtools-panel';
 
 describe('DevtoolsPanel', () => {
@@ -322,5 +324,135 @@ describe('DevtoolsPanel', () => {
     expect(testId('error')?.textContent).toContain(
       'This is not a cURL command',
     );
+  });
+
+  describe('contract', () => {
+    const CART_PACK: Pack = {
+      pack: 1,
+      id: 'cart',
+      name: 'Cart',
+      environments: { prod: { base: '/api' } },
+      situations: [
+        {
+          id: 'cart:full',
+          title: 'Full cart',
+          rules: [
+            {
+              key: 'GET_CART',
+              match: { method: 'GET', url: '{base}/cart' },
+              action: { value: { items: [{ sku: 'a', qty: 1 }] } },
+              operation: { operationId: 'getCart' },
+            },
+          ],
+        },
+        {
+          id: 'cart:broken',
+          title: 'Broken cart',
+          rules: [
+            {
+              key: 'GET_CART',
+              match: { method: 'GET', url: '{base}/cart' },
+              action: { value: { items: 'none' } },
+              operation: { operationId: 'getCart' },
+            },
+          ],
+        },
+      ],
+      operations: {
+        getCart: {
+          responses: {
+            '200': {
+              type: 'object',
+              required: ['items'],
+              properties: {
+                items: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    required: ['sku', 'qty'],
+                    properties: {
+                      sku: { type: 'string' },
+                      qty: { type: 'integer' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    const openWithPack = async (entries: TrafficEntry[]): Promise<void> => {
+      await open({ traffic: entries });
+      shell.notify({
+        type: 'packs',
+        packs: packsState(ORIGIN, {
+          packs: [CART_PACK],
+          bases: { cart: { base: '/api', environment: 'prod' } },
+        }),
+      });
+      await render();
+    };
+
+    it('marks real answers that do not fit the spec, says where, and diffs them with the mock', async () => {
+      await openWithPack([
+        traffic({
+          id: 't-1',
+          response: {
+            contentType: 'application/json',
+            value: { items: [{ sku: 'a', qty: 1 }] },
+          },
+        }),
+        traffic({
+          id: 't-2',
+          response: {
+            contentType: 'application/json',
+            value: { items: [{ sku: 'b', qty: '2', note: 'x' }] },
+          },
+        }),
+      ]);
+      expect($('[data-traffic-id="t-1"] [data-field="drift"]')).toBeNull();
+      expect($('[data-traffic-id="t-2"] [data-field="drift"]')).not.toBeNull();
+
+      await click('.row[data-traffic-id="t-2"]');
+      const drift = testId('drift');
+      expect(drift?.getAttribute('data-fits')).toBe('false');
+      expect(drift?.querySelector('[data-path="items[0].qty"]')).not.toBeNull();
+      const diff = testId('mock-diff');
+      expect(diff?.textContent).toContain('Full cart');
+      expect(
+        diff?.querySelector('[data-kind="type"][data-path="items[0].qty"]'),
+      ).not.toBeNull();
+      expect(
+        diff?.querySelector('[data-kind="extra"][data-path="items[0].note"]'),
+      ).not.toBeNull();
+
+      await click('.row[data-traffic-id="t-1"]');
+      expect(testId('drift')?.getAttribute('data-fits')).toBe('true');
+    });
+
+    it('sums it up per operation, with the situations that went stale', async () => {
+      await openWithPack([
+        traffic({
+          id: 't-1',
+          response: { contentType: 'application/json', value: { items: [] } },
+        }),
+        traffic({
+          id: 't-2',
+          response: { contentType: 'application/json', value: {} },
+        }),
+      ]);
+      expect(testId('tab-contract')?.textContent).toContain('2'); // 1 drifted + 1 stale situation
+      await click('[data-testid="tab-contract"]');
+      const op = $(
+        '[data-testid="contract-operation"][data-operation="getCart"]',
+      );
+      expect(op?.textContent).toContain('2 checked, 1 not as the spec says');
+      expect(op?.querySelector('[data-path=""]')).not.toBeNull();
+      expect(
+        $('[data-testid="stale-answer"][data-situation="cart:broken"]'),
+      ).not.toBeNull();
+    });
   });
 });

@@ -1,0 +1,36 @@
+:host {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 8px;
+  overflow: auto;
+}
+
+h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.operation {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+
+  summary {
+    display: flex;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  ul,
+  p {
+    margin: 4px 0;
+  }
+}
+
+.warning {
+  color: var(--error-fg);
+}
+
+.muted {
+  color: var(--muted);
+}

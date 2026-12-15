@@ -58,6 +58,8 @@ export interface PacksState {
   problems: string[];
   /** Demo mode is on (see `set-demo`). */
   demo: boolean;
+  /** Version 1's data was moved into packs (when this extension replaced it): when, which packs, what not. */
+  v1Migration?: { at: number; packs: string[]; skipped: string[] };
 }
 
 /** From the service worker to a page (through its content script), and back. */

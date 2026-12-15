@@ -174,6 +174,15 @@ Playwright plan in a browser without the extension and compares status, content 
 served. Not built: v1 scenario JSON import (moved to phase 8 with the v1 migration), fields marked sensitive in a pack,
 and running the exported spec file itself in CI (the e2e checks the plan it is printed from).
 
+As built in phase 8 (contract drift and the v1 migration; AI, the usability check and the store listing are still
+open): the panels match each real JSON answer to an operation of the site's packs and check it against the pack's
+response schema for its status (`driftOf`, `@cfworker/json-schema`'s `Validator`). Traffic marks answers that do not
+fit, the inspector lists the problems by path and the shape differences from the pack's mock of that operation
+(`valueDiff`), and a Contract tab sums it up per operation. Packs are checked against their own schemas too
+(`checkPack`): stale situations are listed there and in the side panel. All of it runs in the panel, on what the
+traffic log keeps; nothing is checked while no panel is open. Version 1's data moves into packs (see Migration from
+v1).
+
 ### Concepts in plain language
 
 | Concept | Who sees it | What it is |
@@ -457,6 +466,11 @@ than the developer features. That ordering is deliberate.
   override becomes a situation. `oarm_scenarios` entries become situations.
 - Specs are moved from `storage.local` to IndexedDB. The `oarm_catch_*` session keys are dropped.
 - The v1 scenario JSON format stays importable.
+- As built in phase 8: `migrateV1` in `devtools-core`, run once by the service worker before it first reads the packs
+  (recorded in `oarm_v2_migrated_v1`; with nothing to move, nothing is recorded). Specs do not move to IndexedDB:
+  v2 has no spec store, so each spec's response schemas and components go into its `v1-<specId>` pack instead. v1's
+  keys are left in place, so going back to v1 loses nothing. It only applies when v2 replaces v1 under the same
+  extension id; side by side (the preview), a v1 scenario file goes through **Add a pack**.
 - `docs/05-devtools.md` is rewritten. CLAUDE.md's devtools sections are updated when v2 replaces v1.
 
 ## Risks
