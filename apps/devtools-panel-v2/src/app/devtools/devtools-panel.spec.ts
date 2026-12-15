@@ -130,6 +130,8 @@ describe('DevtoolsPanel', () => {
     expect(testId('held-banner')?.textContent?.trim()).toBe(
       '1 request is waiting for you',
     );
+    // The editor starts as a form; JSON is a tab away.
+    await click('[data-testid="held-body-json"]');
     const body = testId('held-body') as HTMLTextAreaElement;
     body.value = '{"ok":true}';
     body.dispatchEvent(new Event('input'));
@@ -178,14 +180,40 @@ describe('DevtoolsPanel', () => {
       'Responds 200',
     );
     await click('li[data-key="CART"]');
+    // A form made from the data (no pack describes CART): change a number, add a row.
+    const item = $<HTMLInputElement>('[data-input="items[0]"]');
+    if (!item) throw new Error('no item input');
+    expect(item?.value).toBe('1');
+    item.value = '5';
+    item.dispatchEvent(new Event('change'));
+    await render();
+    await click('[data-add-row="items"]');
+    await click('[data-testid="rule-editor"] [data-action="respond"]');
+    expect(last(shell.commands)).toEqual({
+      type: 'set-behavior',
+      key: 'CART',
+      behavior: { value: { items: [5, 5] } },
+    });
+    await click('[data-testid="rule-value-json"]');
     expect((testId('rule-value') as HTMLTextAreaElement).value).toBe(
-      '{\n  "items": [\n    1\n  ]\n}',
+      '{\n  "items": [\n    5,\n    5\n  ]\n}',
     );
     await click('[data-testid="rule-editor"] [data-action="fail"]');
     expect(last(shell.commands)).toEqual({
       type: 'set-behavior',
       key: 'CART',
-      behavior: { error: { items: [1] }, status: 500 },
+      behavior: { error: { items: [5, 5] }, status: 500 },
+    });
+    // One click on an edge case answers with it.
+    const cases = testId('edge-cases') as HTMLDetailsElement;
+    cases.open = true;
+    cases.dispatchEvent(new Event('toggle'));
+    await render();
+    await click('[data-case="lists-empty"]');
+    expect(last(shell.commands)).toEqual({
+      type: 'set-behavior',
+      key: 'CART',
+      behavior: { value: { items: [] } },
     });
     // An app's rule cannot be removed, only given its own answer back.
     expect($('[data-testid="rule-editor"] [data-action="remove"]')).toBeNull();

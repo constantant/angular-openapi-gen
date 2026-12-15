@@ -66,6 +66,12 @@ export interface Pack {
   spec?: { url?: string };
   environments?: Record<string, PackEnvironment>;
   situations: Situation[];
+  /**
+   * JSON Schemas of the operations' responses, by operationId and status (`"200"`, `"404"`, `"default"`), for the
+   * form editor and edge cases. `$ref`s point into {@link components}: the pack is the root they resolve against.
+   */
+  operations?: Record<string, { responses: Record<string, unknown> }>;
+  components?: { schemas?: Record<string, unknown> };
 }
 
 /** A pack file that cannot be used; `message` says where and why, in words a person can act on. */
@@ -209,6 +215,18 @@ export function parsePack(input: unknown): Pack {
     if (!Array.isArray(rules)) fail(`${where}.rules`, 'must be a list');
     rules.forEach((rule, ruleIndex) => parseRule(rule, `${where}.rules[${ruleIndex}]`));
   });
+
+  const operations = input['operations'];
+  if (operations !== undefined) {
+    if (!isObject(operations)) fail('operations', 'must be an object');
+    for (const [operationId, operation] of Object.entries(operations)) {
+      if (!isObject(operation) || !isObject(operation['responses'])) fail(`operations.${operationId}.responses`, 'must be an object');
+    }
+  }
+  const components = input['components'];
+  if (components !== undefined && (!isObject(components) || (components['schemas'] !== undefined && !isObject(components['schemas'])))) {
+    fail('components.schemas', 'must be an object');
+  }
 
   return { ...(input as unknown as Pack), id };
 }

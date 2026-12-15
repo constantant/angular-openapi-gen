@@ -141,8 +141,96 @@ test('demo mode shrinks the page sign to a dot and keeps the toolbar count', asy
   await expect(indicator().locator('.label')).toHaveText('Mocked: 2 situations');
 });
 
+test('the state gallery steps one part of the app through its states, and a form edits what it shows', async () => {
+  const gallery = panel.getByTestId('gallery');
+  await gallery.getByTestId('gallery-endpoint').selectOption('FIND_PETS_BY_STATUS');
+  const next = gallery.getByTestId('gallery-next');
+  const state = gallery.getByTestId('gallery-state');
+
+  await next.click();
+  await expect(state).toHaveText(/\b1 of \d+: Example data\s*$/);
+  await load();
+  await expect(site.locator('#result')).toContainText('"name":"doggie"');
+  await next.click();
+  await expect(state).toHaveText(/\b2 of \d+: Empty list\s*$/);
+  await load();
+  await expect(site.locator('#result')).toHaveText('200 []');
+  await next.click();
+  await expect(state).toHaveText(/\b3 of \d+: Fails with 400 \(bad request\)\s*$/);
+  await load();
+  await expect(site.locator('#result')).toHaveText('400 {"message":"Invalid status value"}');
+  // Back one, and the edge cases further on: very long text everywhere.
+  await gallery.getByTestId('gallery-prev').click();
+  await expect(state).toHaveText(/\b2 of \d+: Empty list\s*$/);
+  for (let step = 0; step < 30 && !/Very long text/.test((await state.textContent()) ?? ''); step++) {
+    const before = (await state.textContent()) ?? '';
+    await next.click();
+    await expect(state).not.toHaveText(before);
+  }
+  await load();
+  await expect(site.locator('#result')).toContainText('A very long text that keeps going');
+  // The page shows what is on: the two situations from before, and the state shown, which wins over them.
+  await expect(indicator().locator('.label')).toHaveText('Mocked: 3 situations');
+
+  // Edit in a form made from the pack's schema: the pet's name.
+  await gallery.getByTestId('gallery-edit').click();
+  await gallery.getByTestId('gallery-value-form').click();
+  await gallery.locator('[data-input="[0].name"]').fill('Edited pet');
+  await gallery.getByTestId('gallery-show-edited').click();
+  await expect(state).toHaveText('Finds Pets by status: edited');
+  await load();
+  await expect(site.locator('#result')).toContainText('"name":"Edited pet"');
+
+  // Stop: the situations that were on answer again.
+  await gallery.getByTestId('gallery-stop').click();
+  await expect(gallery.getByTestId('gallery-stop')).toBeHidden();
+  await expect(indicator().locator('.label')).toHaveText('Mocked: 2 situations');
+  await load();
+  await expect(site.locator('#result')).toHaveText('400 {"message":"Invalid status value"}');
+});
+
+test('chaos shakes the API from a seed: the same run fails the same requests again', async () => {
+  const runtimeChaos = () => site.evaluate(() => (window as unknown as { __oarmRuntime__: { runtime: { snapshot(): { chaos: unknown } } } }).__oarmRuntime__.runtime.snapshot().chaos);
+  // Thirty requests at once; each gives its status, or how it failed (timeouts give up after 5 s).
+  const burst = () =>
+    site.evaluate(async () => {
+      const results = await Promise.allSettled(
+        Array.from({ length: 30 }, () => fetch('/api/v3/store/inventory', { signal: AbortSignal.timeout(5000) }).then((r) => r.status)),
+      );
+      return results.map((r) => (r.status === 'fulfilled' ? String(r.value) : (r.reason as Error).name));
+    });
+
+  await panel.getByTestId('chaos-level').selectOption('heavy');
+  const seed = Number(((await panel.getByTestId('chaos-seed').textContent()) ?? '').replace('Run ', ''));
+  expect(Number.isInteger(seed)).toBe(true);
+  await expect.poll(runtimeChaos).toMatchObject({ seed, failureRate: 0.2, urls: [`${server.origin}/api/v3`] });
+  await expect(indicator().locator('.label')).toHaveText('Mocked: 2 situations · chaos');
+  await expect(panel.getByTestId('all-off')).toBeEnabled();
+
+  // Each reload starts the run over: the page's own first request, then the same thirty fail in the same way.
+  const run = async (): Promise<string[]> => {
+    await site.reload();
+    await expect.poll(runtimeChaos).toMatchObject({ seed });
+    return burst();
+  };
+  const first = await run();
+  expect(first.some((r) => r !== '200')).toBe(true);
+  expect(first.some((r) => r === '200')).toBe(true);
+  expect(await run()).toEqual(first);
+
+  await panel.getByTestId('chaos-new-run').click();
+  await expect(panel.getByTestId('chaos-seed')).not.toHaveText(`Run ${seed}`);
+  await panel.getByTestId('chaos-level').selectOption('off');
+  await expect.poll(runtimeChaos).toBe(false);
+  await expect(panel.getByTestId('chaos-seed')).toBeHidden();
+});
+
 test('"All off" in the panel turns every situation off', async () => {
+  // Chaos goes with it.
+  await panel.getByTestId('chaos-level').selectOption('light');
+  await expect(panel.getByTestId('chaos-seed')).toBeVisible();
   await panel.getByTestId('all-off').click();
+  await expect(panel.getByTestId('chaos-level')).toHaveValue('off');
   await expect(panel.getByTestId('mocked')).toHaveText('Nothing is mocked: the site uses its real API.');
   await expect(panel.getByTestId('pack-count')).toHaveText(`0 of ${packSituations()} on`);
   await expect(indicator()).toBeHidden();

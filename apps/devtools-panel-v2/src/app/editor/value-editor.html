@@ -1,0 +1,48 @@
+<div class="tabs" role="tablist" [attr.aria-label]="S.editAs">
+  <button
+    type="button"
+    role="tab"
+    [attr.data-testid]="testId() + '-form'"
+    [attr.aria-selected]="mode() === 'form'"
+    (click)="mode.set('form')"
+  >
+    {{ S.form }}
+  </button>
+  <button
+    type="button"
+    role="tab"
+    [attr.data-testid]="testId() + '-json'"
+    [attr.aria-selected]="mode() === 'json'"
+    (click)="mode.set('json')"
+  >
+    {{ S.json }}
+  </button>
+  @if (mode() === 'form' && !hasSchema()) {
+    <span class="muted" [title]="S.noSchemaHint">{{ S.noSchema }}</span>
+  }
+</div>
+@if (mode() === 'form') {
+  <div class="form" [attr.data-testid]="testId() + '-fields'">
+    <app-form-node
+      [value]="value()"
+      [schema]="schema()?.schema"
+      [root]="schema()?.root"
+      (changed)="value.set($event)"
+    />
+  </div>
+} @else {
+  <label class="visually-hidden" [for]="testId() + '-text'">{{
+    S.bodyLabel
+  }}</label>
+  <textarea
+    [id]="testId() + '-text'"
+    [attr.data-testid]="testId()"
+    [rows]="rows()"
+    spellcheck="false"
+    [value]="text()"
+    (input)="typed($any($event.target).value)"
+  ></textarea>
+}
+@if (error(); as message) {
+  <p class="warning" role="alert">{{ message }}</p>
+}

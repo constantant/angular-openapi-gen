@@ -1,4 +1,4 @@
-import { compileSituations, packOperations, resolveBase, splitRuleUrl, urlMatchesPattern } from './compile';
+import { CHAOS_LEVELS, compileSituations, packOperations, resolveBase, splitRuleUrl, urlMatchesPattern } from './compile';
 import { parsePack, type Pack } from './pack';
 
 const petstore: Pack = parsePack({
@@ -196,5 +196,38 @@ describe('the generated Petstore starter pack (libs/petstore-data-access/src/api
       path: '/pet/findByStatus',
     });
     expect(endpoints.some((e) => e.rule.path === '/**')).toBe(true);
+  });
+});
+
+describe('preview and chaos', () => {
+  const packs = { petstore };
+  const page = 'http://localhost:4200/pets';
+
+  it('shows one endpoint in a picked state, over the situations, until it is cleared', () => {
+    const compiled = compileSituations(
+      packs,
+      { active: [{ packId: 'petstore', situationId: 'one-pet' }], preview: { packId: 'petstore', key: 'FIND_PETS_BY_STATUS', title: 'Pets: loading', action: { loading: true } } },
+      page,
+    );
+    expect(compiled.problems).toEqual([]);
+    expect(compiled.endpoints).toEqual([
+      expect.objectContaining({
+        key: 'FIND_PETS_BY_STATUS',
+        rule: { method: 'GET', baseUrl: '/api/v3', path: '/pet/findByStatus' },
+        behavior: { loading: true },
+      }),
+    ]);
+    expect(compiled.situations.map((s) => s.title)).toEqual(['One pet for sale', 'Pets: loading']);
+    const missing = compileSituations(packs, { active: [], preview: { packId: 'petstore', key: 'NOPE', title: 'x', action: { loading: true } } }, page);
+    expect(missing.problems).toEqual(['The pack "petstore" has no endpoint "NOPE" to show.']);
+    expect(missing.endpoints).toEqual([]);
+  });
+
+  it('shakes the API of every pack with a base, from the seed', () => {
+    const compiled = compileSituations(packs, { active: [], chaos: { level: 'light', seed: 42 } }, page);
+    expect(compiled.chaos).toEqual({ seed: 42, ...CHAOS_LEVELS.light, urls: ['http://localhost:4200/api/v3'] });
+    const nowhere = compileSituations(packs, { active: [], chaos: { level: 'heavy', seed: 1 } }, 'https://elsewhere.example/');
+    expect(nowhere.chaos).toEqual({ seed: 1, ...CHAOS_LEVELS.heavy });
+    expect(compileSituations(packs, { active: [] }, page).chaos).toBeUndefined();
   });
 });

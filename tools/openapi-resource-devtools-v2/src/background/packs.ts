@@ -4,8 +4,10 @@ import {
   compileSituations,
   parsePack,
   resolveBase,
+  type ChaosSetting,
   type CompiledSituations,
   type Pack,
+  type Preview,
   type SiteSetup,
   type PacksState,
 } from '@angular-openapi-gen/devtools-core';
@@ -91,9 +93,30 @@ export function setBase(origin: string, packId: string, base: string): Promise<v
   });
 }
 
+/** Every situation off, and the preview and chaos with them: nothing on the site is mocked or shaken any more. */
 export function allOff(origin: string): Promise<void> {
   return update(({ setups }) => {
-    setupOf(setups, origin).active = [];
+    const setup = setupOf(setups, origin);
+    setup.active = [];
+    delete setup.preview;
+    delete setup.chaos;
+  });
+}
+
+export function setPreview(origin: string, preview: Preview | null): Promise<void> {
+  return update(({ packs, setups }) => {
+    if (preview && !packs[preview.packId]) throw new Error(`There is no pack "${preview.packId}".`);
+    const setup = setupOf(setups, origin);
+    if (preview) setup.preview = preview;
+    else delete setup.preview;
+  });
+}
+
+export function setChaos(origin: string, chaos: ChaosSetting | null): Promise<void> {
+  return update(({ setups }) => {
+    const setup = setupOf(setups, origin);
+    if (chaos) setup.chaos = chaos;
+    else delete setup.chaos;
   });
 }
 

@@ -1,5 +1,5 @@
-import type { ConfiguredEndpoint, MockAnswer, MockBehaviorOrCases, MockCases, MockRequestMatch } from '@constantant/openapi-resource-mocks/runtime';
-import type { Pack, PackRule } from './pack';
+import type { ConfiguredEndpoint, MockAnswer, MockBehaviorOrCases, MockCases, MockChaos, MockRequestMatch } from '@constantant/openapi-resource-mocks/runtime';
+import type { Pack, PackRule, Situation } from './pack';
 
 /** A situation that is switched on for a site. */
 export interface ActiveSituation {
@@ -7,10 +7,40 @@ export interface ActiveSituation {
   situationId: string;
 }
 
-/** What a site has set: the situations it has on (oldest first) and base URLs typed in by hand, per pack. */
+/**
+ * One endpoint shown in a state the user picked (the state gallery, an edge case, a value edited in a form). It
+ * wins over the situations for that endpoint until it is cleared.
+ */
+export interface Preview {
+  packId: string;
+  /** The endpoint's key, as the pack's rules give it. */
+  key: string;
+  /** In words, for the indicator ("Pets: Every list empty"). */
+  title: string;
+  action: MockAnswer;
+}
+
+/** How hard chaos shakes a site's API: requests fail, hang or slow down at random, from `seed`. */
+export interface ChaosSetting {
+  level: 'light' | 'heavy';
+  seed: number;
+}
+
+/** What each chaos level does. */
+export const CHAOS_LEVELS: Record<ChaosSetting['level'], Omit<MockChaos, 'seed' | 'urls'>> = {
+  light: { failureRate: 0.05, networkErrorRate: 0.02, latency: [200, 1500] },
+  heavy: { failureRate: 0.2, networkErrorRate: 0.05, timeoutRate: 0.05, latency: [500, 4000] },
+};
+
+/**
+ * What a site has set: the situations it has on (oldest first), base URLs typed in by hand (per pack), a preview,
+ * and chaos.
+ */
 export interface SiteSetup {
   active: ActiveSituation[];
   bases?: Record<string, string>;
+  preview?: Preview;
+  chaos?: ChaosSetting;
 }
 
 /** Where a pack's API is for a page, and why. */
@@ -23,8 +53,11 @@ export interface ResolvedBase {
 /** What the page should run: the endpoints to configure, which situations they come from, and what could not be used. */
 export interface CompiledSituations {
   endpoints: ConfiguredEndpoint[];
+  /** Situations in effect, and the preview as `situationId: 'preview'`. */
   situations: Array<ActiveSituation & { title: string }>;
   problems: string[];
+  /** Chaos for the page's runtime: on the API of every pack with a base URL (every request when none has one). */
+  chaos?: MockChaos;
 }
 
 const BASE = '{base}';
@@ -107,9 +140,13 @@ export function compileSituations(packs: Readonly<Record<string, Pack>>, site: S
   const situations: CompiledSituations['situations'] = [];
   const problems: string[] = [];
 
-  for (const active of site.active) {
+  const preview = site.preview ? previewSituation(packs, site.preview) : undefined;
+  if (site.preview && !preview) problems.push(`The pack "${site.preview.packId}" has no endpoint "${site.preview.key}" to show.`);
+  const entries = [...site.active, ...(preview && site.preview ? [{ packId: site.preview.packId, situationId: PREVIEW_ID }] : [])];
+
+  for (const active of entries) {
     const pack = packs[active.packId];
-    const situation = pack?.situations.find((s) => s.id === active.situationId);
+    const situation = active.situationId === PREVIEW_ID ? preview : pack?.situations.find((s) => s.id === active.situationId);
     if (!pack || !situation) {
       problems.push(`The situation "${active.situationId}" is no longer in the pack "${pack?.name ?? active.packId}".`);
       continue;
@@ -162,7 +199,36 @@ export function compileSituations(packs: Readonly<Record<string, Pack>>, site: S
     return { ...endpoint, ...(behavior ? { behavior } : {}) };
   });
 
-  return { endpoints, situations, problems };
+  const chaos = site.chaos ? chaosFor(site.chaos, packs, site, pageUrl) : undefined;
+  return { endpoints, situations, problems, ...(chaos ? { chaos } : {}) };
+}
+
+/** The situation id the preview takes in {@link CompiledSituations.situations}. */
+export const PREVIEW_ID = 'preview';
+
+/** The preview as a one-rule situation: the pack's own match for the key, with the action picked. */
+function previewSituation(packs: Readonly<Record<string, Pack>>, preview: Preview): Situation | undefined {
+  const rule = packs[preview.packId]?.situations.flatMap((s) => s.rules).find((r) => r.key === preview.key && !r.match.path && !r.match.query);
+  if (!rule) return undefined;
+  return {
+    id: PREVIEW_ID,
+    title: preview.title,
+    rules: [{ key: preview.key, match: { method: rule.match.method, url: rule.match.url }, action: preview.action, ...(rule.operation ? { operation: rule.operation } : {}) }],
+  };
+}
+
+function chaosFor(setting: ChaosSetting, packs: Readonly<Record<string, Pack>>, site: SiteSetup, pageUrl: string): MockChaos {
+  const urls: string[] = [];
+  for (const pack of Object.values(packs)) {
+    const base = resolveBase(pack, pageUrl, site.bases?.[pack.id])?.base;
+    if (!base) continue;
+    try {
+      urls.push(new URL(base, pageUrl).href.replace(/\/+$/, ''));
+    } catch {
+      // not a URL: left out
+    }
+  }
+  return { seed: setting.seed, ...CHAOS_LEVELS[setting.level], ...(urls.length > 0 ? { urls: [...new Set(urls)] } : {}) };
 }
 
 /** The operations a pack's rules address under `{base}`, for working out its base URL from traffic. */

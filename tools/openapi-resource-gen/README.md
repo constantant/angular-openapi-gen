@@ -480,6 +480,9 @@ switches on in the DevTools extension (v2 preview) without writing a mock. Per o
 Plus two for the whole API: **Server unreachable** (every request fails as a network error) and **Server error
 everywhere** (500). Titles use the operation's summary (`Finds Pets by status: empty list`), groups its first tag.
 
+The pack also carries each operation's JSON response schemas (`operations.<operationId>.responses.<status>`) and the
+`components.schemas` they use, so the extension builds forms and edge cases from them.
+
 ```json
 {
   "pack": 1,

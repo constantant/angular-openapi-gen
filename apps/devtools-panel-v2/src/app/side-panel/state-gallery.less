@@ -1,0 +1,43 @@
+:host {
+  display: block;
+}
+
+.gallery {
+  display: grid;
+  gap: 6px;
+
+  h2 {
+    margin: 0;
+    font-size: 13px;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 6px;
+  align-items: center;
+
+  button {
+    min-width: 32px;
+    font-size: 16px;
+    line-height: 1;
+  }
+}
+
+.state {
+  text-align: center;
+}
+
+.actions {
+  display: flex;
+  gap: 6px;
+}
+
+.muted {
+  color: var(--muted);
+}

@@ -10,10 +10,15 @@ export function isMocking(rule: RuleSnapshot): boolean {
   return !!behavior && !('passthrough' in behavior);
 }
 
-export function indicatorText(situations: readonly string[], mockedEndpoints: number): string | undefined {
-  if (situations.length > 0) return `Mocked: ${situations.length} ${situations.length === 1 ? 'situation' : 'situations'}`;
-  if (mockedEndpoints > 0) return `Mocked: ${mockedEndpoints} ${mockedEndpoints === 1 ? 'endpoint' : 'endpoints'}`;
-  return undefined;
+export function indicatorText(situations: readonly string[], mockedEndpoints: number, chaos = false): string | undefined {
+  const mocked =
+    situations.length > 0
+      ? `Mocked: ${situations.length} ${situations.length === 1 ? 'situation' : 'situations'}`
+      : mockedEndpoints > 0
+        ? `Mocked: ${mockedEndpoints} ${mockedEndpoints === 1 ? 'endpoint' : 'endpoints'}`
+        : undefined;
+  if (!chaos) return mocked;
+  return mocked ? `${mocked} · chaos` : 'Chaos on';
 }
 
 const STYLE = `
@@ -72,7 +77,8 @@ export function mountIndicator(runtime: MockRuntime, onAllOff: () => void): Indi
 
   const render = (): void => {
     scheduled = false;
-    const text = indicatorText(situations, runtime.snapshot().rules.filter(isMocking).length);
+    const snapshot = runtime.snapshot();
+    const text = indicatorText(situations, snapshot.rules.filter(isMocking).length, snapshot.chaos !== false);
     host.hidden = text === undefined;
     label.textContent = text ?? '';
     pill.title = situations.length > 0 ? situations.join('\n') : '';
@@ -101,7 +107,7 @@ export function mountIndicator(runtime: MockRuntime, onAllOff: () => void): Indi
   pill.addEventListener('click', () => pill.classList.remove('collapsed'));
 
   runtime.subscribe((delta) => {
-    if (delta.type === 'rule-upserted' || delta.type === 'rule-removed' || delta.type === 'catch-mode') schedule();
+    if (delta.type === 'rule-upserted' || delta.type === 'rule-removed' || delta.type === 'catch-mode' || delta.type === 'settings') schedule();
   });
   const attach = (): void => {
     document.documentElement.append(host);

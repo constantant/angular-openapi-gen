@@ -11,7 +11,9 @@ import { SITE_STORE } from '../site-store';
 import { S } from '../strings';
 import { AddPack } from './add-pack';
 import { ApiLocation } from './api-location';
+import { ChaosControl } from './chaos-control';
 import { SituationList } from './situation-list';
+import { StateGallery } from './state-gallery';
 
 const PICKED_KEY = 'oarm-v2:picked-pack:';
 
@@ -21,7 +23,7 @@ const PICKED_KEY = 'oarm-v2:picked-pack:';
  */
 @Component({
   selector: 'app-side-panel',
-  imports: [AddPack, ApiLocation, SituationList],
+  imports: [AddPack, ApiLocation, SituationList, StateGallery, ChaosControl],
   templateUrl: './side-panel.html',
   styleUrl: './side-panel.less',
 })
@@ -37,8 +39,13 @@ export class SidePanel {
   private readonly picked = signal<string | undefined>(undefined);
 
   protected readonly packs = computed(() => this.store.packs()?.packs ?? []);
-  protected readonly activeCount = computed(
-    () => this.store.packs()?.setup.active.length ?? 0,
+  /** Situations on, plus the preview when one is shown. */
+  protected readonly activeCount = computed(() => {
+    const setup = this.store.packs()?.setup;
+    return (setup?.active.length ?? 0) + (setup?.preview ? 1 : 0);
+  });
+  protected readonly anythingOn = computed(
+    () => this.activeCount() > 0 || !!this.store.packs()?.setup.chaos,
   );
 
   /** The pack shown: the one picked, else one with something on, else the first. */
@@ -63,7 +70,8 @@ export class SidePanel {
   });
 
   protected readonly activeElsewhere = computed(
-    () => this.activeCount() - this.activeInPack().size,
+    () =>
+      (this.store.packs()?.setup.active.length ?? 0) - this.activeInPack().size,
   );
 
   constructor() {

@@ -1,0 +1,214 @@
+@let f = field();
+@if (f.nullable && f.kind !== 'null' && f.kind !== 'any') {
+  <label class="empty-toggle">
+    <input
+      type="checkbox"
+      [attr.data-field-null]="path()"
+      [checked]="isNull()"
+      (change)="setNull($any($event.target).checked)"
+    />
+    {{ S.emptyValue }}
+  </label>
+}
+@if (isNull() && f.kind !== 'any' && f.kind !== 'null') {
+  <!-- empty: nothing to edit -->
+} @else {
+  @switch (f.kind) {
+    @case ('object') {
+      <div
+        class="object"
+        role="group"
+        [attr.aria-label]="label() || S.formRoot"
+      >
+        @for (item of fields(); track item.name) {
+          @if (item.present) {
+            <div class="field" [attr.data-field]="childPath(item.name)">
+              <div class="field-head">
+                <span class="name" [class.required]="item.required">{{
+                  item.name
+                }}</span>
+                @if (!item.required) {
+                  <button
+                    type="button"
+                    class="icon"
+                    [attr.aria-label]="S.removeField(item.name)"
+                    [title]="S.removeField(item.name)"
+                    (click)="removeField(item.name)"
+                  >
+                    ×
+                  </button>
+                }
+              </div>
+              <app-form-node
+                [value]="$any(value())[item.name]"
+                [schema]="item.schema"
+                [root]="root()"
+                [path]="childPath(item.name)"
+                [label]="item.name"
+                [inferred]="fromData()"
+                (changed)="setField(item.name, $event)"
+              />
+            </div>
+          }
+        }
+        @let missing = fields();
+        <div class="add-fields">
+          @for (item of missing; track item.name) {
+            @if (!item.present) {
+              <button
+                type="button"
+                class="quiet"
+                [attr.data-add-field]="childPath(item.name)"
+                (click)="addField(item.name, item.schema)"
+              >
+                ＋ {{ item.name }}
+              </button>
+            }
+          }
+        </div>
+      </div>
+    }
+    @case ('array') {
+      <ol class="list" [attr.aria-label]="label() || S.formRoot">
+        @for (item of items(); track $index) {
+          <li [attr.data-row]="childPath($index)">
+            <div class="row-head">
+              <span class="muted">{{ $index + 1 }}</span>
+              <button
+                type="button"
+                class="icon"
+                [attr.aria-label]="S.duplicateRow"
+                [title]="S.duplicateRow"
+                (click)="duplicateItem($index)"
+              >
+                ⧉
+              </button>
+              <button
+                type="button"
+                class="icon"
+                [attr.aria-label]="S.removeRow"
+                [title]="S.removeRow"
+                (click)="removeItem($index)"
+              >
+                ×
+              </button>
+            </div>
+            <app-form-node
+              [value]="item"
+              [schema]="itemSchema()"
+              [root]="schema() === undefined ? undefined : root()"
+              [path]="childPath($index)"
+              [label]="label() + ' ' + ($index + 1)"
+              [inferred]="fromData()"
+              (changed)="setItem($index, $event)"
+            />
+          </li>
+        } @empty {
+          <li class="muted">{{ S.emptyList }}</li>
+        }
+      </ol>
+      <button
+        type="button"
+        class="quiet"
+        [attr.data-add-row]="path()"
+        (click)="addItem()"
+      >
+        {{ S.addRow }}
+      </button>
+    }
+    @case ('boolean') {
+      <input
+        type="checkbox"
+        [id]="id()"
+        [attr.data-input]="path()"
+        [attr.aria-label]="label()"
+        [checked]="value() === true"
+        (change)="changed.emit($any($event.target).checked)"
+      />
+    }
+    @case ('integer') {
+      <input
+        type="number"
+        step="1"
+        [id]="id()"
+        [attr.data-input]="path()"
+        [attr.aria-label]="label()"
+        [attr.min]="f.minimum"
+        [attr.max]="f.maximum"
+        [value]="text()"
+        (change)="setNumber($any($event.target).value)"
+      />
+    }
+    @case ('number') {
+      <input
+        type="number"
+        step="any"
+        [id]="id()"
+        [attr.data-input]="path()"
+        [attr.aria-label]="label()"
+        [attr.min]="f.minimum"
+        [attr.max]="f.maximum"
+        [value]="text()"
+        (change)="setNumber($any($event.target).value)"
+      />
+    }
+    @case ('string') {
+      @if (f.enum) {
+        <select
+          [id]="id()"
+          [attr.data-input]="path()"
+          [attr.aria-label]="label()"
+          (change)="setEnum($any($event.target).value)"
+        >
+          @if (enumIndex() < 0) {
+            <option value="-1" selected>{{ text() }}</option>
+          }
+          @for (option of f.enum; track $index) {
+            <option [value]="$index" [selected]="$index === enumIndex()">
+              {{ option }}
+            </option>
+          }
+        </select>
+      } @else if (f.format === 'date') {
+        <input
+          type="date"
+          [id]="id()"
+          [attr.data-input]="path()"
+          [attr.aria-label]="label()"
+          [value]="text()"
+          (change)="setText($any($event.target).value)"
+        />
+      } @else if (long()) {
+        <textarea
+          [id]="id()"
+          rows="3"
+          [attr.data-input]="path()"
+          [attr.aria-label]="label()"
+          [attr.maxlength]="f.maxLength"
+          [value]="text()"
+          (input)="setText($any($event.target).value)"
+        ></textarea>
+      } @else {
+        <input
+          type="text"
+          [id]="id()"
+          [attr.data-input]="path()"
+          [attr.aria-label]="label()"
+          [attr.maxlength]="f.maxLength"
+          [value]="text()"
+          (input)="setText($any($event.target).value)"
+        />
+      }
+    }
+    @default {
+      <input
+        type="text"
+        class="mono"
+        [attr.data-input]="path()"
+        [attr.aria-label]="label()"
+        [value]="anyText()"
+        (change)="setAny($any($event.target).value)"
+      />
+    }
+  }
+}

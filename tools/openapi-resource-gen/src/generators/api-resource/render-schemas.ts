@@ -44,6 +44,50 @@ function contentSchemas(spec: Json, content: unknown): Array<{ mediaType: string
 }
 
 /**
+ * The JSON Schemas of an operation's documented JSON responses, by status, with `$ref`s into
+ * `#/components/schemas/` left as they are (see {@link componentSchemas}). For packs (`--emitPack`).
+ */
+export function jsonResponseSchemas(rawSpec: Json, ep: EndpointModel): Record<string, unknown> {
+  const pathItem = isObject(rawSpec['paths']) ? (rawSpec['paths'] as Json)[ep.apiPath] : undefined;
+  const op = isObject(pathItem) ? pathItem[ep.method] : undefined;
+  if (!isObject(op) || !isObject(op['responses'])) return {};
+  const result: Record<string, unknown> = {};
+  for (const [status, raw] of Object.entries(op['responses'])) {
+    const response = resolveLocal(rawSpec, raw);
+    const schemas = isObject(response) ? contentSchemas(rawSpec, response['content']) : [];
+    const json = schemas.find(({ mediaType }) => mediaType === 'application/json') ?? schemas.find(({ mediaType }) => /json/i.test(mediaType));
+    if (json) result[status] = json.schema;
+  }
+  return result;
+}
+
+/** `components.schemas` of the spec, ready for validation (OAS `nullable` rewritten). */
+export function componentSchemas(rawSpec: Json): Json {
+  const components = isObject(rawSpec['components']) ? rawSpec['components'] : {};
+  return (normalizeSchemaForValidation(components['schemas'] ?? {}) ?? {}) as Json;
+}
+
+/** Only the component schemas `value` refers to, directly or through others. */
+export function usedComponentSchemas(all: Json, value: unknown): Json {
+  const used: Json = {};
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!isObject(node)) return;
+    const ref = node['$ref'];
+    if (typeof ref === 'string' && ref.startsWith('#/components/schemas/')) {
+      const name = ref.slice('#/components/schemas/'.length).replace(/~1/g, '/').replace(/~0/g, '~');
+      if (!(name in used) && name in all) {
+        used[name] = all[name];
+        visit(all[name]);
+      }
+    }
+    Object.values(node).forEach(visit);
+  };
+  visit(value);
+  return used;
+}
+
+/**
  * The JSON Schemas of every endpoint's request body and documented responses, as one JSON document
  * for tools outside the app bundle (fixture checks, contract tests against a real backend).
  *

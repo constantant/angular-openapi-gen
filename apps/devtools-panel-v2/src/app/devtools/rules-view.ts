@@ -11,10 +11,16 @@ import type {
   MockBehaviorOrCases,
   RuleSnapshot,
 } from '@constantant/openapi-resource-mocks/runtime';
+import {
+  edgeCases,
+  responseSchemaFor,
+  type EdgeCase,
+} from '@angular-openapi-gen/devtools-core';
+import { ValueEditor } from '../editor/value-editor';
 import { RUNTIME_STORE } from '../runtime-store';
 import { SITE_STORE } from '../site-store';
 import { S } from '../strings';
-import { behaviorLabel, formatJson, parseJson, shortUrl } from './mocking';
+import { behaviorLabel, shortUrl } from './mocking';
 
 const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
@@ -24,6 +30,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
  */
 @Component({
   selector: 'app-rules-view',
+  imports: [ValueEditor],
   templateUrl: './rules-view.html',
   styleUrl: './rules-view.less',
 })
@@ -41,18 +48,37 @@ export class RulesView {
     this.runtime.rules().find((rule) => rule.key === this.selectedKey()),
   );
 
-  protected readonly value = linkedSignal<string | undefined, string>({
+  protected readonly value = linkedSignal<string | undefined, unknown>({
     source: () => this.selectedKey(),
+    // Every update of the rule makes a new object: keep what was typed for the same rule.
     computation: (key, previous) =>
       previous && previous.source === key
         ? previous.value
-        : formatJson(startOf(this.selected())),
+        : startOf(this.selected()),
   });
   protected readonly status = linkedSignal(
     () => (this.selectedKey(), undefined as number | undefined),
   );
   protected readonly delay = linkedSignal(() => (this.selectedKey(), 0));
   protected readonly valueError = signal('');
+  /** The response schema from a pack, when the rule is a pack's endpoint (a failure gets the error schema). */
+  protected readonly schema = computed(() => {
+    const key = this.selectedKey();
+    return key
+      ? responseSchemaFor(
+          this.site.packs()?.packs ?? [],
+          key,
+          this.status() || undefined,
+        )
+      : undefined;
+  });
+  protected readonly showCases = signal(false);
+  /** Variants of the value being edited: open the list to see them. */
+  protected readonly cases = computed<EdgeCase[]>(() =>
+    this.showCases()
+      ? edgeCases(this.value(), this.schema()?.schema, this.schema()?.root)
+      : [],
+  );
 
   protected readonly breakMethod = signal('*');
   protected readonly breakUrl = signal('');
@@ -75,11 +101,8 @@ export class RulesView {
     const delay = Math.max(0, Number(this.delay()) || 0);
     const timing = delay ? { delay } : {};
     if (kind === 'respond' || kind === 'fail') {
-      const parsed = parseJson(this.value());
-      if (!parsed.ok) {
-        this.valueError.set(S.notJsonValue(parsed.error));
-        return;
-      }
+      if (this.valueError()) return; // the editor says why
+      const parsed = { value: this.value() };
       const status = Number(this.status()) || undefined;
       behavior =
         kind === 'respond'
@@ -94,7 +117,6 @@ export class RulesView {
     else if (kind === 'timeout') behavior = { timeout: true };
     else if (kind === 'break') behavior = { break: true };
     else behavior = undefined; // what it was registered with; a rule added here has none: the real API
-    this.valueError.set('');
     await this.runtime
       .run({
         type: 'set-behavior',
@@ -102,6 +124,15 @@ export class RulesView {
         ...(behavior ? { behavior } : {}),
       })
       .catch(() => undefined);
+  }
+
+  /** One click: the rule answers with the variant from now on (the editor shows it). */
+  protected async applyCase(
+    rule: RuleSnapshot,
+    variant: EdgeCase,
+  ): Promise<void> {
+    this.value.set(variant.value);
+    await this.set(rule, 'respond');
   }
 
   protected async toggleCatch(rule: RuleSnapshot): Promise<void> {

@@ -685,7 +685,7 @@ async function generateApiResources(
 
     if (options.emitPack) {
       const packPath = joinPathFragments(outputDir, 'api.pack.json');
-      tree.write(packPath, renderPackDocument(api, endpoints, specId));
+      tree.write(packPath, renderPackDocument(api, endpoints, specId, cleanedParsed as Record<string, unknown>));
       writtenFiles.add(packPath);
     }
 

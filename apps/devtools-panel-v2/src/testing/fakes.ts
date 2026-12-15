@@ -187,4 +187,5 @@ export const emptySnapshot = (): RuntimeSnapshot => ({
   observed: [],
   unmatched: [],
   traffic: [],
+  chaos: false,
 });

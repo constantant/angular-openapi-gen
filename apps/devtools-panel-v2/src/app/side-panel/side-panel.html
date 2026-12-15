@@ -54,7 +54,7 @@
         type="button"
         data-testid="all-off"
         [title]="S.allOffHint"
-        [disabled]="activeCount() === 0"
+        [disabled]="!anythingOn()"
         (click)="allOff()"
       >
         {{ S.allOff }}
@@ -115,6 +115,10 @@
           [manual]="store.packs()?.setup?.bases?.[pack.id]"
         />
         <app-situation-list [pack]="pack" [active]="activeInPack()" />
+        <app-state-gallery
+          [pack]="pack"
+          [preview]="store.packs()?.setup?.preview"
+        />
         <button
           type="button"
           class="quiet danger"
@@ -130,6 +134,10 @@
         <p>{{ S.packsEmptyText }}</p>
         <app-add-pack />
       </section>
+    }
+
+    @if (store.packs(); as state) {
+      <app-chaos-control [setting]="state.setup.chaos" />
     }
 
     <footer>

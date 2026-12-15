@@ -137,6 +137,17 @@ describe('api.pack.json (--emitPack)', () => {
     ]);
     const pointer = '#/operations/LIST_PETS/responses/200/content/application~1json/schema';
     expect(new Validator({ ...schemas, $ref: pointer } as Schema, '2020-12', false).validate(value).valid).toBe(true);
+
+    // The pack carries the JSON response schemas by operation and status, and the components they use, so a value
+    // validates with the pack as the root.
+    expect(Object.keys(pack.operations)).toEqual(['listPets', 'addPet']);
+    expect(Object.keys(pack.operations.listPets.responses)).toEqual(['200', '400']);
+    expect(pack.operations.listPets.responses['200']).toEqual({ type: 'array', items: { $ref: '#/components/schemas/Pet' } });
+    expect(Object.keys(pack.components.schemas).sort()).toEqual(['Category', 'Pet', 'Problem']);
+    expect(pack.components.schemas.Pet.properties.status.type).toEqual(['string', 'null']);
+    const fromPack = { ...pack, $ref: '#/operations/listPets/responses/200' } as unknown as Schema;
+    expect(new Validator(fromPack, '2020-12', false).validate(value).valid).toBe(true);
+    expect(new Validator(fromPack, '2020-12', false).validate([{ id: 'x' }]).valid).toBe(false);
   }, 120_000);
 
   it('is removed when the option is dropped', async () => {

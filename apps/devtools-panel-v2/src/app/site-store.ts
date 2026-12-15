@@ -7,6 +7,8 @@ import {
 } from '@angular/core';
 import {
   sitePattern,
+  type ChaosSetting,
+  type Preview,
   type PacksState,
   type PanelRequest,
   type SiteState,
@@ -50,6 +52,9 @@ export interface SiteStore {
   setBase(packId: string, base: string): void;
   allOff(): void;
   setDemo(enabled: boolean): void;
+  /** Shows one endpoint in a picked state on the site, or stops (`null`). */
+  setPreview(preview: Preview | null): void;
+  setChaos(chaos: ChaosSetting | null): void;
 }
 
 export const SITE_STORE = new InjectionToken<SiteStore>('SITE_STORE', {
@@ -173,6 +178,10 @@ export const SITE_STORE = new InjectionToken<SiteStore>('SITE_STORE', {
       allOff: () => forSite((o) => ({ type: 'all-off', origin: o })),
       setDemo: (enabled) =>
         forSite((o) => ({ type: 'set-demo', origin: o, enabled })),
+      setPreview: (preview) =>
+        forSite((o) => ({ type: 'set-preview', origin: o, preview })),
+      setChaos: (chaos) =>
+        forSite((o) => ({ type: 'set-chaos', origin: o, chaos })),
     };
   },
 });

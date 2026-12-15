@@ -21,6 +21,8 @@ export interface TrafficEntry {
   url: string;
   /** The endpoint it matched, if any. */
   key?: string;
+  /** What chaos did to it ({@link MockRuntime.setChaos}). */
+  chaos?: { kind: 'failure' | 'network-error' | 'timeout' | 'latency'; delayMs?: number };
   outcome: TrafficOutcome;
   /** While `held`: the ID to answer it with ({@link MockRuntime.answerHeld}). */
   heldId?: string;

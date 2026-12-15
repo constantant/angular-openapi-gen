@@ -14,6 +14,8 @@ import type {
   TrafficEntry,
   TrafficOutcome,
 } from '@constantant/openapi-resource-mocks/runtime';
+import { responseSchemaFor } from '@angular-openapi-gen/devtools-core';
+import { ValueEditor } from '../editor/value-editor';
 import { RUNTIME_STORE } from '../runtime-store';
 import { SITE_STORE } from '../site-store';
 import { S } from '../strings';
@@ -21,7 +23,6 @@ import {
   answerLike,
   formatJson,
   mockCommands,
-  parseJson,
   shortUrl,
   startingValue,
 } from './mocking';
@@ -42,7 +43,7 @@ const FILTERS: Record<OutcomeFilter, (outcome: TrafficOutcome) => boolean> = {
  */
 @Component({
   selector: 'app-traffic-view',
-  imports: [ScrollingModule, KeyValuePipe],
+  imports: [ScrollingModule, KeyValuePipe, ValueEditor],
   templateUrl: './traffic-view.html',
   styleUrl: './traffic-view.less',
 })
@@ -90,15 +91,26 @@ export class TrafficView {
     () => (this.selectedId(), 200),
   );
   protected readonly answerDelay = linkedSignal(() => (this.selectedId(), 0));
-  protected readonly answerBody = linkedSignal<string | undefined, string>({
+  protected readonly answerBody = linkedSignal<string | undefined, unknown>({
     source: () => this.selectedId(),
     // Every update of the traffic makes a new entry object: keep what was typed for the same request.
     computation: (id, previous) =>
       previous && previous.source === id
         ? previous.value
-        : formatJson(startingValue(this.selected(), this.selectedRule())),
+        : startingValue(this.selected(), this.selectedRule()),
   });
   protected readonly answerError = signal('');
+  /** The response schema from a pack, for the status typed (an error status gets the error schema). */
+  protected readonly answerSchema = computed(() => {
+    const key = this.selected()?.key;
+    return key
+      ? responseSchemaFor(
+          this.site.packs()?.packs ?? [],
+          key,
+          Number(this.answerStatus()) || undefined,
+        )
+      : undefined;
+  });
 
   constructor() {
     // A request starts waiting and nothing is selected: show it.
@@ -155,11 +167,8 @@ export class TrafficView {
     if (kind === 'continue') behavior = { passthrough: true };
     else if (kind === 'drop') behavior = { networkError: true };
     else {
-      const parsed = parseJson(this.answerBody());
-      if (!parsed.ok) {
-        this.answerError.set(S.notJsonValue(parsed.error));
-        return;
-      }
+      if (this.answerError()) return; // the editor says why
+      const parsed = { value: this.answerBody() };
       const delay = Math.max(0, Number(this.answerDelay()) || 0);
       const status =
         Number(this.answerStatus()) || (kind === 'fail' ? 500 : 200);
@@ -172,7 +181,6 @@ export class TrafficView {
             }
           : { value: parsed.value, status, ...(delay ? { delay } : {}) };
     }
-    this.answerError.set('');
     await this.runtime
       .run({ type: 'answer-held', requestId: entry.heldId, behavior })
       .catch(() => undefined);

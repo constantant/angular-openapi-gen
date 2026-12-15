@@ -27,6 +27,8 @@ function execute(runtime: MockRuntime, command: RuntimeCommand): unknown {
       return runtime.observeRequests();
     case 'record-traffic':
       return runtime.recordTraffic();
+    case 'set-chaos':
+      return runtime.setChaos(command.chaos);
   }
 }
 

@@ -37,6 +37,7 @@ test('the panel follows and drives a real runtime through the loopback channel',
   await row.click();
   await panel.getByTestId('inspector').locator('[data-action="mock-this"]').click();
   const key = `GET ${new URL(server.origin).host}/api/pets`;
+  await panel.getByTestId('rule-value-json').click();
   await panel.getByTestId('rule-value').fill('["from the panel"]');
   await panel.getByTestId('rule-editor').locator('[data-action="respond"]').click();
   await expect(panel.getByTestId('rules').locator(`li[data-key="${key}"] [data-field="behavior"]`)).toHaveText('Responds 200');

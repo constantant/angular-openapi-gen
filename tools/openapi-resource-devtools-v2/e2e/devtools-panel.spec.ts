@@ -77,6 +77,9 @@ test('"Mock this" answers like the real API did, from now on; Rules changes the 
   await expect(site.locator('#result')).toHaveText('200 ["real"]');
   expect(server.realHits()).toBe(hits); // the same answer, from the mock
 
+  // The editor starts as a form made from the data; switch to JSON (the panel remembers it).
+  await expect(panel.getByTestId('rule-value-fields')).toBeVisible();
+  await panel.getByTestId('rule-value-json').click();
   await panel.getByTestId('rule-value').fill('["mocked"]');
   await panel.getByTestId('rule-status').fill('203');
   await editor().locator('[data-action="respond"]').click();
