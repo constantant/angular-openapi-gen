@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>API Mocks v2</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header>
+      <span id="site" data-testid="site"></span>
+      <button id="site-toggle" type="button" data-testid="site-toggle" hidden></button>
+      <span id="status" data-testid="status"></span>
+    </header>
+    <p id="error" class="error" data-testid="error" role="alert"></p>
+    <label class="value">Value (JSON) for Respond / Answer
+      <textarea id="value" data-testid="value" rows="3" spellcheck="false">{}</textarea>
+    </label>
+    <h2>Endpoints</h2>
+    <ul id="rules" data-testid="rules"></ul>
+    <h2>Requests seen</h2>
+    <ul id="observed" data-testid="observed"></ul>
+    <details>
+      <summary>Snapshot</summary>
+      <pre id="snapshot" data-testid="snapshot"></pre>
+    </details>
+    <script src="panel.js"></script>
+  </body>
+</html>

@@ -1,0 +1,55 @@
+// Builds the v2 extension into dist/tools/openapi-resource-devtools-v2.
+//   --e2e  builds the test variant into dist/tools/openapi-resource-devtools-v2-e2e: the manifest grants
+//          localhost and 127.0.0.1 up front (Playwright cannot click the browser's permission prompt), and the
+//          loopback fixture page is bundled beside the panel.
+import { build } from 'esbuild';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { dirname, join, resolve } from 'path';
+import { fileURLToPath } from 'url';
+
+const e2e = process.argv.includes('--e2e');
+const project = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const root = resolve(project, '../..');
+const src = join(project, 'src');
+const out = join(root, 'dist/tools', e2e ? 'openapi-resource-devtools-v2-e2e' : 'openapi-resource-devtools-v2');
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+const entryPoints = {
+  sw: join(src, 'background/sw.ts'),
+  inject: join(src, 'page/inject.ts'),
+  content: join(src, 'page/content.ts'),
+  devtools: join(src, 'devtools/devtools.ts'),
+  panel: join(src, 'panel/panel.ts'),
+};
+if (e2e) entryPoints['loopback-page'] = join(project, 'e2e/fixtures/loopback-page.ts');
+
+await build({
+  entryPoints,
+  bundle: true,
+  outdir: out,
+  format: 'iife',
+  platform: 'browser',
+  target: 'chrome116',
+  treeShaking: true,
+  minify: !e2e,
+  sourcemap: e2e ? 'inline' : false,
+  tsconfig: join(project, 'tsconfig.lib.json'),
+  logLevel: 'warning',
+});
+
+const manifest = JSON.parse(readFileSync(join(project, 'manifest.json'), 'utf8'));
+if (e2e) {
+  manifest.name += ' — e2e';
+  manifest.host_permissions = ['http://127.0.0.1/*', 'http://localhost/*'];
+}
+writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
+cpSync(join(src, 'devtools/devtools.html'), join(out, 'devtools.html'));
+cpSync(join(src, 'panel/panel.html'), join(out, 'panel.html'));
+cpSync(join(src, 'panel/panel.css'), join(out, 'panel.css'));
+// The icons are the v1 extension's until v2 has its own.
+cpSync(join(root, 'tools/openapi-resource-devtools/icons'), join(out, 'icons'), { recursive: true });
+if (e2e) cpSync(join(project, 'e2e/fixtures/loopback.html'), join(out, 'loopback.html'));
+
+console.log(`Extension ready → ${out}`);

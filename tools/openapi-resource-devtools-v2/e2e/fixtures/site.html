@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Site under test</title></head>
+  <body>
+    <button id="load" type="button">Load pets</button>
+    <output id="result"></output>
+    <script>
+      const result = document.getElementById('result');
+      async function load() {
+        try {
+          const response = await fetch('/api/pets');
+          result.textContent = response.status + ' ' + (await response.text());
+        } catch (error) {
+          result.textContent = 'failed: ' + error.message;
+        }
+      }
+      document.getElementById('load').addEventListener('click', load);
+      load();
+    </script>
+  </body>
+</html>

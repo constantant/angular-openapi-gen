@@ -40,6 +40,64 @@ export function clientDomTransport(target: EventTarget = document): Transport<Cl
   return domTransport(target, { send: PROTOCOL_EVENTS.toRuntime, receive: PROTOCOL_EVENTS.toClient });
 }
 
+/** What {@link portTransport} needs of a `chrome.runtime.Port` (or anything shaped like one). */
+export interface PortLike {
+  postMessage(message: unknown): void;
+  onMessage: {
+    addListener(listener: (message: unknown) => void): void;
+    removeListener(listener: (message: unknown) => void): void;
+  };
+}
+
+/**
+ * A transport over a `chrome.runtime.Port`. `wrap` / `unwrap` let the port carry other messages too: `unwrap`
+ * returns `undefined` for a message that is not this transport's.
+ */
+export function portTransport<Out, In>(
+  port: PortLike,
+  envelope: { wrap(message: Out): unknown; unwrap(message: unknown): In | undefined } = {
+    wrap: (message) => message,
+    unwrap: (message) => message as In,
+  },
+): Transport<Out, In> {
+  return {
+    send: (message) => port.postMessage(envelope.wrap(message)),
+    listen: (handler) => {
+      const listener = (raw: unknown): void => {
+        const message = envelope.unwrap(raw);
+        if (message !== undefined) handler(message);
+      };
+      port.onMessage.addListener(listener);
+      return () => port.onMessage.removeListener(listener);
+    },
+  };
+}
+
+/**
+ * A transport over a `BroadcastChannel` named `name`, for two pages of one origin: a page running the runtime and a
+ * panel opened beside it without the extension (the loopback harness). `side` keeps each end from reading its own
+ * messages. Call `close()` when done.
+ */
+export function broadcastChannelTransport<Out, In>(
+  name: string,
+  side: 'runtime' | 'client',
+): Transport<Out, In> & { close(): void } {
+  const channel = new BroadcastChannel(name);
+  const other = side === 'runtime' ? 'client' : 'runtime';
+  return {
+    send: (message) => channel.postMessage({ from: side, message }),
+    listen: (handler) => {
+      const listener = (event: MessageEvent): void => {
+        const data = event.data as { from?: string; message?: In } | null;
+        if (data?.from === other) handler(data.message as In);
+      };
+      channel.addEventListener('message', listener);
+      return () => channel.removeEventListener('message', listener);
+    },
+    close: () => channel.close(),
+  };
+}
+
 /**
  * Two connected in-memory transports, for tests and for running a client beside a runtime without a browser
  * boundary. Each message is structured-cloned and delivered in a microtask, as across a real boundary, so a message
