@@ -13,7 +13,7 @@ and this one replaces it once the v2 panel reaches parity. Both can be loaded si
 | Relay | `src/page/content.ts` | Isolated world, document start: DOM events ↔ a port to the service worker. Checks what the page sends; passes on what to apply and "All off" |
 | Service worker | `src/background/sw.ts`, `sites.ts`, `packs.ts` | Relays the protocol between a tab's page and its panels; switches sites on and off; keeps packs, what each site has on and demo mode; sends each page what to apply; sets the toolbar badge; opens the side panel from the toolbar icon. Keeps no mock state |
 | Side panel | `app/` ← [`apps/devtools-panel-v2`](../../apps/devtools-panel-v2) | The Angular panels app, copied in by the build. Its side panel is the everyday surface: site, pack, situations, where the API is, All off, demo mode |
-| DevTools panel | `src/panel/` | A minimal plain-DOM panel over `@angular-openapi-gen/devtools-protocol`: site switch, endpoints, requests seen, held requests. The developer test bed until the panels app gets its DevTools surface (phase 5) |
+| DevTools panel | `src/devtools/devtools.ts` → `app/app.html?surface=devtools` | The panels app's DevTools surface: Traffic, Rules and Situations for the inspected tab |
 
 The shell messages between panels and the service worker, and the panels' port connection, are in
 [devtools-core](../devtools-core/README.md) (`shell-messages.ts`, `connection.ts`), shared by both panels.
@@ -39,8 +39,8 @@ starter pack per lib with `--emitPack` (`libs/petstore-data-access/src/api.pack.
   situations on the toolbar icon of the tab, and the same line at the top of the side panel.
 - **Demo mode** (side panel, for every site): the pill shrinks to a dot until it is clicked; the toolbar count stays.
 
-Mocks set from the DevTools panel by hand (Respond, Fail, …) still live only in the page's runtime and are gone after
-a reload.
+Rules made in the DevTools panel (Mock this, Respond, a breakpoint, …) live only in the page's runtime and are gone
+after a reload; to keep one, it belongs in a pack (saving the current state as a situation is a later phase).
 
 ## The side panel
 
@@ -55,12 +55,37 @@ pack (a picker when there are several, with a note when situations are on in ano
 situations as switches by group with a search; then adding a pack, demo mode and "Turn off on this site". Empty
 states explain the next step in plain words; all texts are in `apps/devtools-panel-v2/src/app/strings.ts`.
 
-## The DevTools panel's three modes
+## The DevTools panel
 
-- Inside DevTools: the "API Mocks v2" panel follows the inspected tab.
-- `panel.html?tabId=N` (optionally `&origin=…`): follows tab N from a normal tab. The e2e tests use this.
-- `panel.html?loopback=NAME`: no extension at all; talks over a `BroadcastChannel` to a page of the same origin that
-  runs the runtime (`e2e/fixtures/loopback.html`). Handy for working on the panel without DevTools.
+For developers, in their words. The top bar shows the site (with Allow / Turn off) and whether a page is connected;
+a banner says when requests are waiting for an answer.
+
+- **Traffic**: every request of the page, as the runtime records it (`recordTraffic()`, switched on by `inject.js`, or
+  by the panel's `record-traffic` command for a runtime the app installed itself): what answered it (Mocked, Real,
+  Waiting, No response, Aborted, Refused), status, time. Filter by text or outcome, Clear. The inspector shows the
+  request's headers and body and the response's body (JSON or text up to 256 KB). One click:
+  - **Mock this**: from now on the request is answered as it just was (the real response, errors included);
+  - **Break**: from now on it is held until answered; **Fail**: from now on it gets a 500.
+
+  A request that matched a rule changes that rule; any other gets a new rule for its method, host and path (key
+  `GET api.shop.test/v1/cart`). The panel then shows the rule.
+- **A waiting request** opens in an editor: Respond (status, delay, JSON body), Fail, Continue to server, or Drop (a
+  network error).
+- **Rules**: every endpoint the page has (from the app, a pack or this panel), what it answers, catch mode, held
+  requests, request count. Pick one to Respond / Fail (typed JSON, status, delay), Network error, Timeout, Break,
+  Real API (an app's rule: its own answer), catch every request, or remove one this panel or a pack added. **Add a
+  breakpoint** holds every request to a URL pattern (`*` one path segment, `**` any number), for one method or all.
+- **Situations**: the side panel, inside DevTools.
+
+It runs in three modes:
+
+- Inside DevTools: follows the inspected tab (`chrome.devtools.inspectedWindow`).
+- `app/app.html?surface=devtools&tabId=N`: follows tab N from a normal tab. The e2e tests use this.
+- `app/app.html?surface=devtools&loopback=NAME`: no extension at all; talks over a `BroadcastChannel` to a page of the
+  same origin that runs the runtime (`e2e/fixtures/loopback.html`). Handy for working on the panel without DevTools.
+
+Not yet: importing a spec, generating or validating a body against its schema, AI and a code editor (v1 has them;
+they are phase 8, Contract), and keeping a panel-made rule across reloads.
 
 ## Build, load, test
 
@@ -68,7 +93,7 @@ states explain the next step in plain words; all texts are in `apps/devtools-pan
 npx nx build openapi-resource-devtools-v2   # builds devtools-panel-v2 first → dist/tools/openapi-resource-devtools-v2 (Load unpacked)
 npx nx e2e openapi-resource-devtools-v2     # builds the e2e variant and runs Playwright (needs `npx playwright install chromium`)
 npx nx run api-explorer-e2e:e2e-extension-v2  # the side panel and the Petstore starter pack against api-explorer's production build
-npx nx test devtools-panel-v2               # the panels app's unit tests (store and side panel, with a fake service worker)
+npx nx test devtools-panel-v2               # the panels app's unit tests (stores, side panel, DevTools panel, with a fake service worker)
 npx nx typecheck openapi-resource-devtools-v2
 ```
 

@@ -25,6 +25,8 @@ function execute(runtime: MockRuntime, command: RuntimeCommand): unknown {
       return runtime.setStrict(command.prefixes);
     case 'observe-requests':
       return runtime.observeRequests();
+    case 'record-traffic':
+      return runtime.recordTraffic();
   }
 }
 

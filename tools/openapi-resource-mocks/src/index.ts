@@ -2,6 +2,8 @@ export { provideMockEndpoint } from './lib/provide-mock-endpoint';
 export type { MockEndpoint, MockEndpointBehavior } from './lib/provide-mock-endpoint';
 export { installMockInterception, uninstallMockInterception } from './lib/interception/install';
 export { MockRuntime, UNMATCHED_STATUS, RUNTIME_SNAPSHOT_VERSION } from './lib/interception/mock-runtime';
+export { MAX_TRAFFIC } from './lib/interception/traffic';
+export type { TrafficEntry, TrafficOutcome } from './lib/interception/traffic';
 export type {
   MockBehavior,
   MockResponse,

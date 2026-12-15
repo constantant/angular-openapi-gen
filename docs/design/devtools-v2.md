@@ -134,6 +134,16 @@ click grants `activeTab`, so the panel can read the tab's address before the sit
 opened from it asks for that click. Demo mode is one setting for every site. The pack switcher is a native `<select>`;
 the CDK is only used for `LiveAnnouncer` so far. The form editor, Report and deep links are later phases.
 
+As built in phase 5: the DevTools panel is the same app at `app/app.html?surface=devtools` (inside DevTools it
+follows `inspectedWindow.tabId`; `&tabId=<n>` or `&loopback=<name>` outside), replacing the plain-DOM test bed. Tabs
+Traffic, Rules and Situations (the side panel, embedded). Traffic comes from a log kept by the runtime itself
+(`recordTraffic()`, `TrafficEntry`, a `traffic` delta per change; at most 500 entries, bodies up to 256 KB), so the
+panel needs no `chrome.devtools.network` and works in loopback. "Mock this", "Break" and "Fail" change the rule the
+request matched, or add one keyed `METHOD host/path`. A held request is answered from an editor (respond, fail,
+continue to server, drop). Breakpoints are rules with `{ break: true }` on a URL pattern. Bodies are edited as JSON in a
+textarea; spec import, schema validation and generation, AI and CodeMirror are deferred to phase 8 (Contract). Rules
+made here are not saved.
+
 ### Concepts in plain language
 
 | Concept | Who sees it | What it is |

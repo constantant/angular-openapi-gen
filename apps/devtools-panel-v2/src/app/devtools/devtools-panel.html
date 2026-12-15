@@ -1,0 +1,118 @@
+<header class="bar">
+  <strong>{{ S.appName }}</strong>
+  @switch (site.phase()) {
+    @case ('loopback') {
+      <span data-testid="site">{{ S.loopback(context.loopback ?? '') }}</span>
+    }
+    @case ('on') {
+      <span data-testid="site" data-enabled="true">{{ site.origin() }}</span>
+      <button
+        type="button"
+        class="quiet"
+        data-testid="site-toggle"
+        (click)="site.turnOff()"
+      >
+        {{ S.turnOff }}
+      </button>
+    }
+    @case ('off') {
+      <span data-testid="site" data-enabled="false">{{ site.origin() }}</span>
+      <button
+        type="button"
+        class="primary"
+        data-testid="site-toggle"
+        (click)="site.allowSite()"
+      >
+        {{ S.allow }}
+      </button>
+    }
+    @case ('cannot-run') {
+      <span data-testid="site">{{ S.cannotRunTitle }}</span>
+    }
+    @default {
+      <span data-testid="site">{{ S.lookingUp }}</span>
+    }
+  }
+  <span
+    class="status"
+    data-testid="status"
+    [attr.data-status]="
+      connected()
+        ? 'connected'
+        : runtime.status() === 'connected'
+          ? 'no-page'
+          : runtime.status()
+    "
+    [class.ok]="connected()"
+  >
+    {{ connected() ? S.connected : S.notConnected }}
+  </span>
+</header>
+
+@if (error(); as message) {
+  <p class="error" role="alert" data-testid="error">{{ message }}</p>
+}
+@if (site.phase() === 'off') {
+  <p class="hint" data-testid="site-off">
+    {{ S.offText(site.origin() ?? '') }}
+  </p>
+} @else if (!connected() && site.phase() === 'on') {
+  <p class="hint">{{ S.reloadHint }}</p>
+}
+
+@if (runtime.held().length > 0) {
+  <button
+    type="button"
+    class="held-banner"
+    data-testid="held-banner"
+    (click)="tab.set('traffic')"
+  >
+    {{ S.waitingCount(runtime.held().length) }}
+  </button>
+}
+
+<nav role="tablist" [attr.aria-label]="S.appName">
+  <button
+    type="button"
+    role="tab"
+    data-testid="tab-traffic"
+    [attr.aria-selected]="tab() === 'traffic'"
+    (click)="tab.set('traffic')"
+  >
+    {{ S.traffic }} <span class="count">{{ runtime.traffic().length }}</span>
+  </button>
+  <button
+    type="button"
+    role="tab"
+    data-testid="tab-rules"
+    [attr.aria-selected]="tab() === 'rules'"
+    (click)="tab.set('rules')"
+  >
+    {{ S.rules }} <span class="count">{{ runtime.rules().length }}</span>
+  </button>
+  @if (site.phase() !== 'loopback') {
+    <button
+      type="button"
+      role="tab"
+      data-testid="tab-situations"
+      [attr.aria-selected]="tab() === 'situations'"
+      (click)="tab.set('situations')"
+    >
+      {{ S.situations }} <span class="count">{{ situationsOn() }}</span>
+    </button>
+  }
+</nav>
+
+<main role="tabpanel">
+  @switch (tab()) {
+    @case ('traffic') {
+      <app-traffic-view (ruleChanged)="showRule($event)" />
+    }
+    @case ('rules') {
+      <app-rules-view [(selectedKey)]="selectedRule" />
+    }
+    @case ('situations') {
+      <app-side-panel [embedded]="true" />
+    }
+  }
+</main>

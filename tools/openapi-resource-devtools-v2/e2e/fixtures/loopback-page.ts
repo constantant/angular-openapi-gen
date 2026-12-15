@@ -6,6 +6,7 @@ import { broadcastChannelTransport, serveRuntime } from '@angular-openapi-gen/de
 const channel = new URLSearchParams(location.search).get('loopback') ?? 'oarm-loopback';
 const runtime = installMockInterception();
 runtime.observeRequests();
+runtime.recordTraffic();
 serveRuntime(runtime, broadcastChannelTransport(channel, 'runtime'));
 
 const result = document.getElementById('result') as HTMLOutputElement;

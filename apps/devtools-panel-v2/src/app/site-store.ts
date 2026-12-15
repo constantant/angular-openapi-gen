@@ -21,9 +21,11 @@ import { S } from './strings';
  * - `no-access`: the extension may not see the tab's address (the panel was not opened from it, the site is not
  *   allowed);
  * - `cannot-run`: not a web page;
- * - `off` / `on`: whether API Mocks runs on the site.
+ * - `off` / `on`: whether API Mocks runs on the site;
+ * - `loopback`: no extension, no site (the panel talks to a page over a `BroadcastChannel`).
  */
-export type SitePhase = 'looking' | 'no-access' | 'cannot-run' | 'off' | 'on';
+export type SitePhase =
+  'looking' | 'no-access' | 'cannot-run' | 'off' | 'on' | 'loopback';
 
 /** The tab's site, its packs and what it has on, as the service worker reports them; and what to change. */
 export interface SiteStore {
@@ -66,6 +68,7 @@ export const SITE_STORE = new InjectionToken<SiteStore>('SITE_STORE', {
     const error = signal('');
 
     const phase = computed<SitePhase>(() => {
+      if (!shell) return 'loopback';
       const current = origin();
       if (current === undefined) return 'looking';
       if (current === null) return 'no-access';
@@ -124,8 +127,10 @@ export const SITE_STORE = new InjectionToken<SiteStore>('SITE_STORE', {
         send({ type: 'get-packs', origin: found });
       }
     };
-    browser.onTabChanged(tabId, () => void lookUp());
-    void lookUp();
+    if (shell) {
+      browser.onTabChanged(tabId, () => void lookUp());
+      void lookUp();
+    }
 
     return {
       phase,

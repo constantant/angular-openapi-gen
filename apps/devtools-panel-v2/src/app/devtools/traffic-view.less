@@ -1,0 +1,197 @@
+:host {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 0;
+  gap: 6px;
+}
+
+.toolbar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.split {
+  display: grid;
+  min-height: 0;
+  gap: 8px;
+
+  &.with-inspector {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.list {
+  height: 100%;
+  min-height: 120px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 72px 52px minmax(0, 1fr) 40px 64px;
+  gap: 6px;
+  align-items: center;
+  height: 26px;
+  padding: 0 6px;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  &.selected {
+    background: var(--selected);
+  }
+}
+
+.url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status,
+.time {
+  text-align: right;
+  color: var(--muted);
+}
+
+.badge {
+  justify-self: start;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: var(--surface);
+
+  &[data-outcome='mocked'],
+  &[data-outcome='refused'] {
+    background: var(--mocked-bg);
+    color: var(--mocked-fg);
+  }
+
+  &[data-outcome='held'] {
+    background: var(--held-bg);
+    color: var(--held-fg);
+  }
+
+  &[data-outcome='network-error'],
+  &[data-outcome='aborted'] {
+    background: var(--error-bg);
+    color: var(--error-fg);
+  }
+}
+
+.inspector {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+
+  header {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+
+    code {
+      flex: 1;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.held {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--held-soft);
+
+  h3 {
+    margin: 0;
+    font-size: inherit;
+  }
+
+  .fields {
+    display: flex;
+    gap: 12px;
+
+    input {
+      width: 80px;
+    }
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+textarea,
+pre {
+  font:
+    12px/1.4 ui-monospace,
+    monospace;
+}
+
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+pre {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 8px;
+  margin: 0;
+
+  dt {
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.empty,
+.muted {
+  color: var(--muted);
+}
+
+.warning {
+  color: var(--error-fg);
+}

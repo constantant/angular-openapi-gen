@@ -16,8 +16,10 @@ if (!globals.__oarmV2Served__) {
   const runtime = installMockInterception();
   // Not even the app's first request goes out before the situations are applied (or the wait is over).
   runtime.hold(HOLD_MS);
-  // The panel lists what the page requests, mocked or not.
+  // The panels list what the page requests, mocked or not: distinct requests for API address suggestions, and
+  // every request with its outcome for the DevTools panel's Traffic view.
   runtime.observeRequests();
+  runtime.recordTraffic();
   serveRuntime(runtime, runtimeDomTransport(document));
 
   const indicator = mountIndicator(runtime, () => document.dispatchEvent(new CustomEvent(PAGE_EVENTS.allOff)));

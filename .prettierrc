@@ -1,3 +1,9 @@
 {
-  "singleQuote": true
+  "singleQuote": true,
+  "overrides": [
+    {
+      "files": "apps/devtools-panel-v2/src/**/*.html",
+      "options": { "parser": "angular" }
+    }
+  ]
 }

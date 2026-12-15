@@ -1,0 +1,213 @@
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import type {
+  RuntimeSnapshot,
+  TrafficEntry,
+} from '@constantant/openapi-resource-mocks/runtime';
+import { PANEL_CONTEXT } from '../panel-context';
+import {
+  emptySnapshot,
+  fakeShell,
+  last,
+  site,
+  type FakeShell,
+} from '../../testing/fakes';
+import { DevtoolsPanel } from './devtools-panel';
+
+describe('DevtoolsPanel', () => {
+  const ORIGIN = 'https://shop.test';
+  let shell: FakeShell;
+  let fixture: ComponentFixture<DevtoolsPanel>;
+  let el: HTMLElement;
+
+  const flush = () => new Promise((resolve) => setTimeout(resolve));
+  const render = async (): Promise<void> => {
+    await flush();
+    await fixture.whenStable();
+  };
+  const $ = <T extends Element = HTMLElement>(selector: string) =>
+    el.querySelector<T>(selector);
+  const testId = (id: string) => $(`[data-testid="${id}"]`);
+  const click = async (selector: string): Promise<void> => {
+    $(selector)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await render();
+  };
+
+  const traffic = (over: Partial<TrafficEntry>): TrafficEntry => ({
+    id: 't-1',
+    ts: 0,
+    method: 'GET',
+    url: `${ORIGIN}/api/cart`,
+    outcome: 'real',
+    status: 200,
+    durationMs: 12,
+    request: { headers: { accept: 'application/json' } },
+    response: { contentType: 'application/json', value: { items: [] } },
+    ...over,
+  });
+
+  const open = async (
+    snapshot: Partial<RuntimeSnapshot> = {},
+  ): Promise<void> => {
+    shell = fakeShell(`${ORIGIN}/cart`);
+    TestBed.configureTestingModule({
+      imports: [DevtoolsPanel],
+      providers: [
+        ...shell.providers,
+        { provide: PANEL_CONTEXT, useValue: { surface: 'devtools', tabId: 7 } },
+      ],
+    });
+    fixture = TestBed.createComponent(DevtoolsPanel);
+    el = fixture.nativeElement;
+    await render();
+    shell.notify({ type: 'site', site: site(ORIGIN, true) });
+    shell.notify({ type: 'page-attached' });
+    shell.setSnapshot({ ...emptySnapshot(), ...snapshot });
+    await render();
+  };
+
+  it('shows the site, whether the page is connected, and the requests', async () => {
+    await open({
+      traffic: [
+        traffic({}),
+        traffic({ id: 't-2', outcome: 'mocked', key: 'CART', status: 203 }),
+      ],
+    });
+    expect(testId('site')?.textContent?.trim()).toBe(ORIGIN);
+    expect(testId('status')?.getAttribute('data-status')).toBe('connected');
+    expect(testId('tab-traffic')?.textContent).toContain('2');
+    shell.notify({ type: 'page-detached' });
+    await render();
+    expect(testId('status')?.getAttribute('data-status')).toBe('no-page');
+  });
+
+  it('asks a runtime that does not record traffic to start', async () => {
+    await open({ traffic: false });
+    expect(shell.commands).toEqual([{ type: 'record-traffic' }]);
+  });
+
+  it('"Mock this" adds a rule that answers like the real API did, and shows it', async () => {
+    await open({ traffic: [traffic({})] });
+    // The virtual list renders rows once it has measured itself; the inspector is opened through the component.
+    const component = fixture.componentInstance as unknown as {
+      tab: { set(t: string): void };
+    };
+    component.tab.set('traffic');
+    await render();
+    const row = $('[data-traffic-id="t-1"]');
+    if (row) row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    else {
+      const view = fixture.debugElement.query(
+        (d) => d.name === 'app-traffic-view',
+      ).componentInstance as {
+        selectedId: { set(id: string): void };
+      };
+      view.selectedId.set('t-1');
+    }
+    await render();
+    await click('[data-action="mock-this"]');
+    expect(last(shell.commands)).toEqual({
+      type: 'register',
+      endpoint: {
+        key: 'GET shop.test/api/cart',
+        rule: { method: 'GET', baseUrl: ORIGIN, path: '/api/cart' },
+        behavior: { value: { items: [] }, status: 200 },
+      },
+    });
+    expect(testId('tab-rules')?.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('answers a request that is waiting, from the editor that opens for it', async () => {
+    await open({
+      traffic: [
+        traffic({
+          outcome: 'held',
+          heldId: 'req-1',
+          status: undefined,
+          response: undefined,
+        }),
+      ],
+    });
+    expect(testId('held-banner')?.textContent?.trim()).toBe(
+      '1 request is waiting for you',
+    );
+    const body = testId('held-body') as HTMLTextAreaElement;
+    body.value = '{"ok":true}';
+    body.dispatchEvent(new Event('input'));
+    const status = testId('held-status') as HTMLInputElement;
+    status.value = '202';
+    status.dispatchEvent(new Event('input'));
+    await click('[data-testid="held-editor"] [data-action="respond"]');
+    expect(last(shell.commands)).toEqual({
+      type: 'answer-held',
+      requestId: 'req-1',
+      behavior: { value: { ok: true }, status: 202 },
+    });
+    await click('[data-testid="held-editor"] [data-action="continue"]');
+    expect(last(shell.commands)).toEqual({
+      type: 'answer-held',
+      requestId: 'req-1',
+      behavior: { passthrough: true },
+    });
+  });
+
+  it('changes what a rule answers, and adds a breakpoint for a URL pattern', async () => {
+    await open({
+      rules: [
+        {
+          id: 'r1',
+          key: 'CART',
+          source: 'app',
+          rule: { method: 'get', baseUrl: `${ORIGIN}/api`, path: '/cart' },
+          behavior: { value: { items: [1] } },
+          overridden: false,
+          dynamic: false,
+          catchMode: false,
+          state: {
+            status: 'idle',
+            value: undefined,
+            error: undefined,
+            progress: undefined,
+            requestCount: 3,
+          },
+          held: [],
+        },
+      ],
+    });
+    await click('[data-testid="tab-rules"]');
+    expect($('li[data-key="CART"] [data-field="behavior"]')?.textContent).toBe(
+      'Responds 200',
+    );
+    await click('li[data-key="CART"]');
+    expect((testId('rule-value') as HTMLTextAreaElement).value).toBe(
+      '{\n  "items": [\n    1\n  ]\n}',
+    );
+    await click('[data-testid="rule-editor"] [data-action="fail"]');
+    expect(last(shell.commands)).toEqual({
+      type: 'set-behavior',
+      key: 'CART',
+      behavior: { error: { items: [1] }, status: 500 },
+    });
+    // An app's rule cannot be removed, only given its own answer back.
+    expect($('[data-testid="rule-editor"] [data-action="remove"]')).toBeNull();
+    await click('[data-testid="rule-editor"] [data-action="real"]');
+    expect(last(shell.commands)).toEqual({ type: 'set-behavior', key: 'CART' });
+
+    await click('[data-testid="add-breakpoint"]');
+    const url = testId('break-url') as HTMLInputElement;
+    url.value = 'https://api.shop.test/v1/orders/**';
+    url.dispatchEvent(new Event('input'));
+    await click('[data-action="add-breakpoint"]');
+    expect(last(shell.commands)).toEqual({
+      type: 'register',
+      endpoint: {
+        key: 'ANY api.shop.test/v1/orders/**',
+        rule: {
+          method: '*',
+          baseUrl: 'https://api.shop.test',
+          path: '/v1/orders/**',
+        },
+        behavior: { break: true },
+      },
+    });
+  });
+});

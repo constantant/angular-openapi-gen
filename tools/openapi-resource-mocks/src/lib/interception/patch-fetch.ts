@@ -1,4 +1,4 @@
-import type { MockResponse, MockRuntime } from './mock-runtime';
+import type { InterceptedRequest, MockResponse, MockRuntime } from './mock-runtime';
 import { isJsonContentType, readRequestBody, readRequestHeaders } from './transport-utils';
 
 const NULL_BODY_STATUS = new Set([101, 204, 205, 304]);
@@ -25,27 +25,42 @@ export function patchFetch(target: { fetch: typeof fetch }, runtime: MockRuntime
     const method = init?.method ?? (isRequest ? input.method : 'GET');
     const signal = init?.signal ?? (isRequest ? input.signal : undefined);
 
+    const headers = readRequestHeaders(isRequest ? input.headers : undefined, init?.headers);
+    const raw = typeof init?.body === 'string' ? init.body : undefined;
+    const request: InterceptedRequest = { method, url, body: readRequestBody(init?.body), headers, raw };
+
     // The real request; its response is shown to the runtime (a clone — the caller's is untouched).
     const real = (): Promise<Response> => {
       const pending = native.call(target, input, init);
       if (!runtime.wantsRealResponse(method, url)) return pending;
-      return pending.then((response) => {
-        try {
-          const contentType = response.headers.get('content-type');
-          if (isJsonContentType(contentType)) {
-            const copy = response.clone();
-            void runtime.realResponse({ method, url, status: response.status, contentType, text: () => copy.text() });
+      return pending.then(
+        (response) => {
+          try {
+            const contentType = response.headers.get('content-type');
+            // Only a body the runtime can use is copied: JSON, or text for the traffic log.
+            const readable = isJsonContentType(contentType) || /^text\//i.test(contentType ?? '');
+            const copy = readable ? response.clone() : undefined;
+            void runtime.realResponse({
+              method,
+              url,
+              status: response.status,
+              contentType,
+              text: () => copy?.text() ?? '',
+              request,
+            });
+          } catch {
+            // never let bookkeeping break the app's request
           }
-        } catch {
-          // never let bookkeeping break the app's request
-        }
-        return response;
-      });
+          return response;
+        },
+        (error: unknown) => {
+          runtime.realFailed(request, error);
+          throw error;
+        },
+      );
     };
 
-    const headers = readRequestHeaders(isRequest ? input.headers : undefined, init?.headers);
-    const raw = typeof init?.body === 'string' ? init.body : undefined;
-    const interception = runtime.intercept({ method, url, body: readRequestBody(init?.body), headers, raw });
+    const interception = runtime.intercept(request);
     if (!interception) return real();
 
     return new Promise<Response>((resolve, reject) => {

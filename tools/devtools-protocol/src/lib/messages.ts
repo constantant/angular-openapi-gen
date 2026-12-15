@@ -28,7 +28,9 @@ export type RuntimeCommand =
   /** Re-runs the live resources of the endpoint; the result's `value` is whether any did. */
   | { type: 'reload'; key: string }
   | { type: 'set-strict'; prefixes: string[] | false }
-  | { type: 'observe-requests' };
+  | { type: 'observe-requests' }
+  /** Starts the traffic log (`MockRuntime.recordTraffic`). */
+  | { type: 'record-traffic' };
 
 /** From a client (the DevTools panel, a test) to the runtime in the page. */
 export type ClientMessage =
@@ -50,6 +52,7 @@ export type RuntimeMessage =
   | { type: 'incompatible'; version: number };
 
 const DELTA_TYPES = new Set<string>([
+  'traffic',
   'rule-upserted',
   'rule-removed',
   'event',
@@ -102,6 +105,7 @@ export function isRuntimeCommand(value: unknown): value is RuntimeCommand {
     case 'set-strict':
       return value['prefixes'] === false || (Array.isArray(value['prefixes']) && value['prefixes'].every(isString));
     case 'observe-requests':
+    case 'record-traffic':
       return true;
     default:
       return false;

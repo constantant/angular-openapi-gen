@@ -1,4 +1,11 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { SITE_STORE } from '../site-store';
 import { S } from '../strings';
@@ -23,6 +30,8 @@ export class SidePanel {
   protected readonly store = inject(SITE_STORE);
   private readonly announcer = inject(LiveAnnouncer);
 
+  /** Inside the DevTools panel, which shows the site itself: no header. */
+  readonly embedded = input(false);
   protected readonly addingPack = signal(false);
   /** The pack the user picked, by site (kept in this extension page's local storage). */
   private readonly picked = signal<string | undefined>(undefined);

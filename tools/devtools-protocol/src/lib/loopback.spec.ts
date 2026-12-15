@@ -65,6 +65,7 @@ describe('a client following a real runtime', () => {
   it("keeps an exact copy of the runtime through everything that can happen to it", async () => {
     await settle();
     const steps: Array<[string, () => unknown]> = [
+      ['record traffic', () => runtime.recordTraffic()],
       ['register', () => runtime.register('LIST', PETS, { behavior: { value: ['a'] }, meta: { specId: 's', operationId: 'list', path: '/pets', method: 'get' } })],
       ['register another', () => runtime.register('ONE', { ...PETS, path: '/pets/{id}' })],
       ['a mocked request', () => fetch(`${BASE}/pets?limit=1`)],
@@ -83,6 +84,7 @@ describe('a client following a real runtime', () => {
       ['progress, then an answer', () => runtime.setBehavior('LIST', { value: [], progress: [{ type: 'download', loaded: 5, total: 10 }] })],
       ['a request with progress', () => fetch(`${BASE}/pets`)],
       ['observe requests', () => runtime.observeRequests()],
+      ['a real request', () => fetch(`${BASE}/real`)],
       ['an observed request', () => fetch(`${BASE}/elsewhere`)],
       ['strict mode', () => runtime.setStrict([`${BASE}/strict`])],
       ['an unmatched request', () => fetch(`${BASE}/strict/x`)],

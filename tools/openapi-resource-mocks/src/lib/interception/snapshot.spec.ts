@@ -84,6 +84,7 @@ describe('rule IDs, snapshot() and subscribe()', () => {
         holding: false,
         observed: false,
         unmatched: [],
+        traffic: false,
       });
     });
 
@@ -239,10 +240,10 @@ describe('rule IDs, snapshot() and subscribe()', () => {
       runtime.observeRequests(); // already on: nothing to report
       expect(types()).toEqual(['settings', 'settings', 'settings', 'settings', 'observed', 'unmatched']);
       expect(deltas.slice(0, 4)).toMatchObject([
-        { strict: false, holding: true, observing: false },
-        { strict: false, holding: true, observing: true },
-        { strict: [''], holding: true, observing: true },
-        { strict: [''], holding: false, observing: true }, // configure({}) leaves strict mode alone and releases the hold
+        { strict: false, holding: true, observing: false, recording: false },
+        { strict: false, holding: true, observing: true, recording: false },
+        { strict: [''], holding: true, observing: true, recording: false },
+        { strict: [''], holding: false, observing: true, recording: false }, // configure({}) leaves strict mode alone and releases the hold
       ]);
       expect(deltas[4]).toMatchObject({ request: { method: 'GET', url: `${location.origin}/nothing` } });
       expect(deltas[5]).toMatchObject({ request: { method: 'GET', reason: 'no-endpoint' } });

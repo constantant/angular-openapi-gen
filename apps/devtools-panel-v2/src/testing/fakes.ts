@@ -7,7 +7,10 @@ import type {
   PanelRequest,
   SiteState,
 } from '@angular-openapi-gen/devtools-core';
-import type { RuntimeClient } from '@angular-openapi-gen/devtools-protocol';
+import type {
+  RuntimeClient,
+  RuntimeCommand,
+} from '@angular-openapi-gen/devtools-protocol';
 import type {
   ObservedRequest,
   RuntimeSnapshot,
@@ -31,6 +34,10 @@ export interface FakeShell {
   /** The tab navigated: the panel looks its address up again. */
   navigate(url: string | undefined): void;
   observe(requests: ObservedRequest[]): void;
+  /** The runtime's snapshot as the client has it; `undefined` until it connects. */
+  setSnapshot(snapshot: RuntimeSnapshot | undefined): void;
+  /** Commands the panel ran in the page. */
+  commands: RuntimeCommand[];
 }
 
 /** `tabUrl: null`: the extension may not see the tab's address. */
@@ -43,14 +50,17 @@ export function fakeShell(
   let snapshot: RuntimeSnapshot | undefined;
 
   const client: RuntimeClient = {
-    status: () => 'connected',
+    status: () => (snapshot ? 'connected' : 'connecting'),
     snapshot: () => snapshot,
     runtimeVersion: () => undefined,
     subscribe: (listener) => {
       clientListeners.add(listener);
       return () => clientListeners.delete(listener);
     },
-    command: () => Promise.resolve(undefined),
+    command: (command) => {
+      fake.commands.push(command);
+      return Promise.resolve(undefined);
+    },
     reconnect: () => undefined,
     dispose: () => undefined,
   };
@@ -66,9 +76,14 @@ export function fakeShell(
       tabListeners.forEach((listener) => listener());
     },
     observe: (requests) => {
-      snapshot = { observed: requests } as unknown as RuntimeSnapshot;
+      snapshot = { ...(snapshot ?? emptySnapshot()), observed: requests };
       clientListeners.forEach((listener) => listener());
     },
+    setSnapshot: (next) => {
+      snapshot = next;
+      clientListeners.forEach((listener) => listener());
+    },
+    commands: [],
     providers: [],
   };
   const connection: PanelConnection = {
@@ -160,3 +175,16 @@ export const packsState = (
 /** The last item of `list`. */
 export const last = <T>(list: readonly T[]): T | undefined =>
   list[list.length - 1];
+
+/** A runtime with nothing registered, recording traffic. */
+export const emptySnapshot = (): RuntimeSnapshot => ({
+  version: 1,
+  seq: 0,
+  rules: [],
+  catchModes: [],
+  strict: false,
+  holding: false,
+  observed: [],
+  unmatched: [],
+  traffic: [],
+});

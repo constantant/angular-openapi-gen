@@ -1,0 +1,193 @@
+<div class="toolbar">
+  <span class="muted">{{ S.rulesCount(runtime.rules().length) }}</span>
+  <button
+    type="button"
+    class="quiet"
+    data-testid="add-breakpoint"
+    (click)="showAdd.set(!showAdd())"
+  >
+    {{ S.addBreakpoint }}
+  </button>
+</div>
+
+@if (showAdd()) {
+  <form
+    class="add"
+    data-testid="breakpoint-form"
+    (submit)="$event.preventDefault(); addBreakpoint()"
+  >
+    <label class="visually-hidden" for="break-method">{{
+      S.methodLabel
+    }}</label>
+    <select
+      id="break-method"
+      data-testid="break-method"
+      [value]="breakMethod()"
+      (change)="breakMethod.set($any($event.target).value)"
+    >
+      @for (method of METHODS; track method) {
+        <option [value]="method">
+          {{ method === '*' ? S.anyMethod : method }}
+        </option>
+      }
+    </select>
+    <label class="visually-hidden" for="break-url">{{
+      S.urlPatternLabel
+    }}</label>
+    <input
+      id="break-url"
+      type="text"
+      data-testid="break-url"
+      [placeholder]="S.urlPatternPlaceholder"
+      [value]="breakUrl()"
+      (input)="breakUrl.set($any($event.target).value)"
+    />
+    <button type="submit" class="primary" data-action="add-breakpoint">
+      {{ S.add }}
+    </button>
+  </form>
+}
+
+<div class="split" [class.with-editor]="!!selected()">
+  <ul class="list" data-testid="rules">
+    @for (rule of runtime.rules(); track rule.id) {
+      <li
+        tabindex="0"
+        [attr.data-key]="rule.key"
+        [class.selected]="rule.key === selectedKey()"
+        (click)="select(rule)"
+        (keydown.enter)="select(rule)"
+      >
+        <span class="key">{{ rule.key }}</span>
+        <span class="pill" data-field="behavior">{{ label(rule) }}</span>
+        @if (rule.catchMode) {
+          <span class="pill catch" data-field="catch">{{ S.catching }}</span>
+        }
+        @if (rule.held.length > 0) {
+          <span class="pill held" data-field="held">{{
+            S.heldCount(rule.held.length)
+          }}</span>
+        }
+        <span class="where">{{ where(rule) }}</span>
+        <span class="muted"
+          >{{ rule.source === 'app' ? S.fromApp : S.fromTool }} ·
+          {{ S.requests(rule.state.requestCount) }}</span
+        >
+      </li>
+    } @empty {
+      <li class="empty" data-testid="rules-empty">{{ S.rulesEmpty }}</li>
+    }
+  </ul>
+
+  @if (selected(); as rule) {
+    <section
+      class="editor"
+      data-testid="rule-editor"
+      [attr.data-key]="rule.key"
+    >
+      <header>
+        <code>{{ rule.key }}</code>
+        <button
+          type="button"
+          class="quiet"
+          [attr.aria-label]="S.close"
+          (click)="selectedKey.set(undefined)"
+        >
+          ✕
+        </button>
+      </header>
+      <p class="muted">{{ where(rule) }} · {{ label(rule) }}</p>
+      <div class="fields">
+        <label>
+          {{ S.statusLabel }}
+          <input
+            type="number"
+            data-testid="rule-status"
+            min="100"
+            max="599"
+            [value]="status() ?? ''"
+            (input)="status.set($any($event.target).valueAsNumber)"
+          />
+        </label>
+        <label>
+          {{ S.delayLabel }}
+          <input
+            type="number"
+            data-testid="rule-delay"
+            min="0"
+            step="100"
+            [value]="delay()"
+            (input)="delay.set($any($event.target).valueAsNumber)"
+          />
+        </label>
+      </div>
+      <label class="visually-hidden" for="rule-value">{{ S.bodyLabel }}</label>
+      <textarea
+        id="rule-value"
+        data-testid="rule-value"
+        rows="10"
+        spellcheck="false"
+        [value]="value()"
+        (input)="value.set($any($event.target).value)"
+      ></textarea>
+      @if (valueError(); as error) {
+        <p class="warning" role="alert">{{ error }}</p>
+      }
+      <div class="actions">
+        <button
+          type="button"
+          class="primary"
+          data-action="respond"
+          (click)="set(rule, 'respond')"
+        >
+          {{ S.respond }}
+        </button>
+        <button type="button" data-action="fail" (click)="set(rule, 'fail')">
+          {{ S.fail }}
+        </button>
+        <button
+          type="button"
+          data-action="network-error"
+          (click)="set(rule, 'network-error')"
+        >
+          {{ S.networkError }}
+        </button>
+        <button
+          type="button"
+          data-action="timeout"
+          (click)="set(rule, 'timeout')"
+        >
+          {{ S.timeout }}
+        </button>
+        <button type="button" data-action="break" (click)="set(rule, 'break')">
+          {{ S.break }}
+        </button>
+        <button type="button" data-action="real" (click)="set(rule, 'real')">
+          {{ rule.source === 'app' ? S.appDefault : S.realApi }}
+        </button>
+      </div>
+      <div class="actions">
+        <label class="switch">
+          <input
+            type="checkbox"
+            role="switch"
+            data-testid="rule-catch"
+            [checked]="rule.catchMode"
+            (change)="toggleCatch(rule)"
+          />
+          {{ S.catchMode }}
+        </label>
+        @if (rule.source === 'tool') {
+          <button
+            type="button"
+            class="quiet danger"
+            data-action="remove"
+            (click)="remove(rule)"
+          >
+            {{ S.removeRule }}
+          </button>
+        }
+      </div>
+    </section>
+  }
+</div>

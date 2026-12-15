@@ -1,4 +1,4 @@
-import type { RuleSnapshot, RuntimeDelta, RuntimeSnapshot } from '@constantant/openapi-resource-mocks/runtime';
+import { MAX_TRAFFIC, type RuleSnapshot, type RuntimeDelta, type RuntimeSnapshot } from '@constantant/openapi-resource-mocks/runtime';
 
 function updateRule(rules: RuleSnapshot[], id: string, change: Partial<RuleSnapshot>): RuleSnapshot[] {
   return rules.map((rule) => (rule.id === id ? { ...rule, ...change } : rule));
@@ -36,6 +36,7 @@ export function applyDelta(snapshot: RuntimeSnapshot, delta: RuntimeDelta): Runt
       next.strict = delta.strict;
       next.holding = delta.holding;
       next.observed = delta.observing ? (snapshot.observed || []) : false;
+      next.traffic = delta.recording ? (snapshot.traffic || []) : false;
       break;
     case 'observed':
       next.observed = [...(snapshot.observed || []), delta.request];
@@ -43,6 +44,14 @@ export function applyDelta(snapshot: RuntimeSnapshot, delta: RuntimeDelta): Runt
     case 'unmatched':
       next.unmatched = [...snapshot.unmatched, delta.request];
       break;
+    case 'traffic': {
+      const traffic = snapshot.traffic || [];
+      const known = traffic.some((entry) => entry.id === delta.entry.id);
+      next.traffic = known
+        ? traffic.map((entry) => (entry.id === delta.entry.id ? delta.entry : entry))
+        : [...traffic, delta.entry].slice(-MAX_TRAFFIC);
+      break;
+    }
   }
   return next;
 }
