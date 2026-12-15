@@ -1,0 +1,30 @@
+{
+  "name": "devtools-protocol",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "tools/devtools-protocol/src",
+  "projectType": "library",
+  "tags": [
+    "scope:tools",
+    "type:protocol"
+  ],
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "npx vitest run --config tools/devtools-protocol/vitest.config.ts",
+        "cwd": "{workspaceRoot}"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "tsc --noEmit -p tools/devtools-protocol/tsconfig.lib.json",
+          "tsc --noEmit -p tools/devtools-protocol/tsconfig.spec.json"
+        ],
+        "parallel": false,
+        "cwd": "{workspaceRoot}"
+      }
+    }
+  }
+}

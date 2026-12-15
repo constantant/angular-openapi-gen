@@ -58,6 +58,10 @@ tools/
                               # window API, DOM events, Chrome Extension bridge
                               # src/testing.ts — /testing sub-entry (mockEndpoint, MockEndpointHandle)
 
+  devtools-protocol/          # internal, not published: messages between the mock runtime in a page and
+                              # a client (v2 DevTools extension, tests) — serveRuntime, createRuntimeClient,
+                              # applyDelta, transports, guards. See docs/design/devtools-v2.md
+
   openapi-resource-devtools/  # Chrome Extension shell (manifest, content script, service worker,
                               # devtools page). Panel UI lives in apps/devtools-panel/.
     src/

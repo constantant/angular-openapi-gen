@@ -59,6 +59,8 @@ export function patchFetch(target: { fetch: typeof fetch }, runtime: MockRuntime
       void interception.result.then((result) => {
         signal?.removeEventListener('abort', onAbort);
         if (result === 'passthrough') real().then(resolve, reject);
+        // What a browser rejects with when the server cannot be reached.
+        else if (result === 'network-error') reject(new TypeError('Failed to fetch'));
         else resolve(toFetchResponse(result, url));
       });
     });

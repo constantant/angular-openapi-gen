@@ -1,4 +1,4 @@
-import type { MockEvent, MockProgress } from '../mock-events';
+import type { MockEvent, MockProgress, MockRequestInfo } from '../mock-events';
 import type { MockResourceMeta } from '../mock-resource-meta';
 import type { WindowMockEntry } from '../window-mock-entry';
 import { isJsonContentType, pageHref } from './transport-utils';
@@ -15,6 +15,17 @@ export type MockBehavior<T = unknown> = (
   | { value: T; delay?: number; status?: number; headers?: Record<string, string> }
   | { loading: true }
   | { error: unknown; delay?: number; status?: number; headers?: Record<string, string> }
+  /** The request fails without a response, as when the server is unreachable: `fetch` rejects, XHR fires `error`. */
+  | { networkError: true; delay?: number }
+  /**
+   * The request is never answered, as when the server hangs. It ends only when the app gives up: it aborts (an RxJS
+   * `timeout()`, `AbortSignal.timeout()`), or an `XMLHttpRequest` with a `timeout` fires `timeout`.
+   */
+  | { timeout: true }
+  /** The request is held, like catch mode, until it is answered from outside (DevTools, `resolve`, …). */
+  | { break: true }
+  /** The request goes to the real API; useful as one case of {@link MockCases} or one step of a sequence. */
+  | { passthrough: true }
 ) & {
   /** Transfer progress reported to the request before it is answered (or while it is held). */
   progress?: MockProgress[];
@@ -26,6 +37,13 @@ export interface MockRequestMatch {
   path?: string[];
   /** Query parameters that must be present with these values; others may be there too. */
   query?: Record<string, string | string[]>;
+  /** Headers the app set that must have these values (names in any casing); others may be there too. */
+  headers?: Record<string, string>;
+  /**
+   * What the JSON body must contain: objects match when every property given matches (others may be there too),
+   * arrays and other values must be equal.
+   */
+  body?: unknown;
 }
 
 /**
@@ -52,10 +70,13 @@ export type MockAnswer = MockBehavior | MockSequence;
 /** A behavior, answers in turn, or cases that pick one per request. */
 export type MockBehaviorOrCases = MockAnswer | MockCases;
 
-/** What a request matched: its path parameters and query, read from the wire. */
+/** What a request matched: its path parameters and query, read from the wire, and what it carried. */
 interface RequestParts {
   pathParams: string[];
   query: Record<string, string | string[]>;
+  /** Lower-cased names. */
+  headers?: Record<string, string>;
+  body?: unknown;
 }
 
 function sameValue(expected: string | string[], actual: string | string[] | undefined): boolean {
@@ -65,9 +86,34 @@ function sameValue(expected: string | string[], actual: string | string[] | unde
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Objects match on the properties `expected` names; arrays and other values must be equal. */
+function containsBody(expected: unknown, actual: unknown): boolean {
+  if (isPlainObject(expected)) {
+    return isPlainObject(actual) && Object.entries(expected).every(([name, value]) => containsBody(value, actual[name]));
+  }
+  if (Array.isArray(expected)) {
+    return Array.isArray(actual) && actual.length === expected.length && expected.every((v, i) => equalBody(v, actual[i]));
+  }
+  return Object.is(expected, actual);
+}
+
+function equalBody(expected: unknown, actual: unknown): boolean {
+  if (isPlainObject(expected)) {
+    return isPlainObject(actual) && Object.keys(expected).length === Object.keys(actual).length && containsBody(expected, actual);
+  }
+  return containsBody(expected, actual);
+}
+
 function matches(when: MockRequestMatch, parts: RequestParts): boolean {
   if (when.path && !when.path.every((v, i) => parts.pathParams[i] === v)) return false;
-  return Object.entries(when.query ?? {}).every(([name, value]) => sameValue(value, parts.query[name]));
+  if (!Object.entries(when.query ?? {}).every(([name, value]) => sameValue(value, parts.query[name]))) return false;
+  const headers = parts.headers ?? {};
+  if (!Object.entries(when.headers ?? {}).every(([name, value]) => headers[name.toLowerCase()] === value)) return false;
+  return when.body === undefined || containsBody(when.body, parts.body);
 }
 
 /**
@@ -99,8 +145,11 @@ export interface MockResponse {
   value: unknown;
 }
 
-/** `'passthrough'` tells the patched `fetch` / `XMLHttpRequest` to perform the real request. */
-export type MockResult = MockResponse | 'passthrough';
+/**
+ * `'passthrough'` tells the patched `fetch` / `XMLHttpRequest` to perform the real request; `'network-error'` to fail
+ * it without a response.
+ */
+export type MockResult = MockResponse | 'passthrough' | 'network-error';
 
 export interface InterceptedRequest {
   method: string;
@@ -123,6 +172,9 @@ export interface UnmatchedRequest {
   key?: string;
   ts: number;
 }
+
+/** What the state of an endpoint shows as its error after a `networkError` answer. */
+const NETWORK_ERROR = { networkError: true };
 
 /** The status strict mode answers a refused request with. */
 export const UNMATCHED_STATUS = 501;
@@ -267,8 +319,11 @@ export interface RuntimeSnapshot {
  * per delta. Every delta is structured-cloneable, so a tool can forward it as is (DOM event, `postMessage`).
  */
 export type RuntimeDelta = { seq: number } & (
-  /** Registered, or its configuration changed: rule, meta, behavior, catch mode or source. */
-  | { type: 'rule-upserted'; rule: RuleSnapshot }
+  /**
+   * Registered, or its configuration changed: rule, meta, behavior, catch mode or source. `registered` is true when it
+   * was (re-)registered: it moved to the end of {@link RuntimeSnapshot.rules}, where it wins ties when matching.
+   */
+  | { type: 'rule-upserted'; rule: RuleSnapshot; registered: boolean }
   | { type: 'rule-removed'; id: string; key: string }
   /** Something happened to an endpoint (a request, a response, …); `state` and `held` are as it left them. */
   | { type: 'event'; id: string; key: string; event: MockEvent; state: RuleState; held: HeldRequest[] }
@@ -276,7 +331,8 @@ export type RuntimeDelta = { seq: number } & (
   | { type: 'state'; id: string; key: string; state: RuleState; held: HeldRequest[] }
   /** Catch mode of a key changed, registered or not. */
   | { type: 'catch-mode'; key: string; enabled: boolean }
-  | { type: 'settings'; strict: string[] | false; holding: boolean }
+  /** `observing`: {@link MockRuntime.observeRequests} was called, so {@link RuntimeSnapshot.observed} is a list. */
+  | { type: 'settings'; strict: string[] | false; holding: boolean; observing: boolean }
   | { type: 'observed'; request: ObservedRequest }
   | { type: 'unmatched'; request: UnmatchedRequest }
 );
@@ -286,8 +342,10 @@ type DeltaInput = RuntimeDelta extends infer D ? (D extends RuntimeDelta ? Omit<
 
 interface Pending {
   settle(result: MockResult): void;
-  /** Set while the request is held by catch mode. */
+  /** Set while the request is held by catch mode or a `break` behavior. */
   caught?: { requestId: string; args: unknown[]; ts: number };
+  /** The request's args and what it carried, for the `caught` event of a `break` applied later. */
+  request: { args: unknown[]; info: MockRequestInfo };
   timer?: ReturnType<typeof setTimeout>;
   progress?: (progress: MockProgress) => void;
   /** What the request matched, to pick a case for it whenever a behavior is applied. */
@@ -360,7 +418,14 @@ function isBinary(value: unknown): value is Blob | ArrayBuffer {
  * Everything is sent as JSON — a string value too, because a JSON endpoint parses its body — except
  * binary values and the string of an endpoint whose response is declared as text.
  */
-function toResponse(behavior: Exclude<MockBehavior, { loading: true }>, meta?: MockResourceMeta): MockResponse {
+/** A behavior that answers with a response. */
+type AnsweringBehavior = Extract<MockBehavior, { value: unknown } | { error: unknown }>;
+
+function answers(behavior: MockBehavior): behavior is AnsweringBehavior {
+  return 'value' in behavior || 'error' in behavior;
+}
+
+function toResponse(behavior: AnsweringBehavior, meta?: MockResourceMeta): MockResponse {
   const failed = 'error' in behavior;
   const value = failed ? behavior.error : behavior.value;
   const headers: Record<string, string> = {};
@@ -511,7 +576,7 @@ export class MockRuntime {
     if (registration.behavior) entry.initial = registration.behavior;
     if (registration.override) entry.override = registration.override;
     this.entries.set(key, entry);
-    this.ruleChanged(entry);
+    this.ruleChanged(entry, true);
     if (!existing) {
       this.exposeToWindow(entry);
       this.claimRealResponse(entry);
@@ -603,13 +668,18 @@ export class MockRuntime {
     this.publish({ type: 'state', id: entry.id, key: entry.key, state: { ...entry.state }, held: this.heldOf(entry) });
   }
 
-  private ruleChanged(entry: Entry): void {
+  private ruleChanged(entry: Entry, registered = false): void {
     if (this.subscribers.size === 0 || this.entries.get(entry.key) !== entry) return;
-    this.publish({ type: 'rule-upserted', rule: this.describe(entry) });
+    this.publish({ type: 'rule-upserted', rule: this.describe(entry), registered });
   }
 
   private settingsChanged(): void {
-    this.publish({ type: 'settings', strict: this.strictPrefixes ? [...this.strictPrefixes] : false, holding: this.held !== undefined });
+    this.publish({
+      type: 'settings',
+      strict: this.strictPrefixes ? [...this.strictPrefixes] : false,
+      holding: this.held !== undefined,
+      observing: this.observed !== undefined,
+    });
   }
 
   /** The controls of a registered endpoint — the same object as `window.__openApiMocks__[key]`. */
@@ -696,9 +766,10 @@ export class MockRuntime {
     }
     this.setOverride(entry, behavior);
     if ('cases' in behavior || 'sequence' in behavior) return; // each request reports what it got with its respond event
-    if ('loading' in behavior) this.emit(entry, { type: 'loading', ts: Date.now() });
+    if ('loading' in behavior || 'timeout' in behavior) this.emit(entry, { type: 'loading', ts: Date.now() });
     else if ('error' in behavior) this.emit(entry, { type: 'error', error: behavior.error, ts: Date.now() });
-    else this.emit(entry, { type: 'resolve', value: behavior.value, ts: Date.now() });
+    else if ('value' in behavior) this.emit(entry, { type: 'resolve', value: behavior.value, ts: Date.now() });
+    // networkError / break / passthrough: each request reports what it got
   }
 
   /** Registers the endpoints of an outside tool with what it last set on them, then releases {@link hold}. */
@@ -707,6 +778,14 @@ export class MockRuntime {
     for (const [key, enabled] of Object.entries(config.catchModes ?? {})) this.setCatchMode(key, enabled);
     for (const endpoint of config.endpoints ?? []) this.registerConfigured(endpoint);
     this.release();
+  }
+
+  /**
+   * Registers one endpoint of an outside tool, as {@link configure} does for many, but leaves {@link hold} as it is.
+   * An endpoint the app registered keeps its rule; only `behavior` is applied to it.
+   */
+  configureEndpoint(endpoint: ConfiguredEndpoint): void {
+    this.registerConfigured(endpoint);
   }
 
   private registerConfigured({ key, id, rule, meta, behavior }: ConfiguredEndpoint): void {
@@ -730,7 +809,9 @@ export class MockRuntime {
    * the URL without its query are kept, once per distinct request, in memory.
    */
   observeRequests(): void {
-    this.observed ??= new Map();
+    if (this.observed) return;
+    this.observed = new Map();
+    this.settingsChanged();
   }
 
   /** The distinct requests seen since {@link observeRequests}; empty when it was never called. */
@@ -836,13 +917,17 @@ export class MockRuntime {
     for (const entry of this.entries.values()) {
       const match = entry.matcher.match(method, url);
       if (!match) continue;
-      const wins =
-        !best ||
-        entry.matcher.specificity > best.entry.matcher.specificity ||
-        (entry.matcher.specificity === best.entry.matcher.specificity && entry.order > best.entry.order);
+      const wins = !best || MockRuntime.outranks(entry, best.entry);
       if (wins) best = { entry, ...match };
     }
     return best;
+  }
+
+  /** More literal path segments win, then a rule for the exact method over a `*` one, then the later registration. */
+  private static outranks(a: Entry, b: Entry): boolean {
+    if (a.matcher.specificity !== b.matcher.specificity) return a.matcher.specificity > b.matcher.specificity;
+    if (a.matcher.anyMethod !== b.matcher.anyMethod) return !a.matcher.anyMethod;
+    return a.order > b.order;
   }
 
   /** Called by the patched transports. `undefined` means: not mocked, perform the real request. */
@@ -901,18 +986,23 @@ export class MockRuntime {
     // leave the resource loading forever.
     const pushed = entry.pushed.count > 0 && Date.now() <= entry.pushed.until;
     if (pushed) entry.pushed.count--;
-    const caught = !pushed && this.catchModeKeys.has(entry.key)
-      ? { requestId: `req-${++this.reqCount}`, args, ts: Date.now() }
-      : undefined;
-    const parts: RequestParts = { pathParams: best.pathParams, query: best.query };
-    const behavior: MockBehavior | undefined = caught
-      ? { loading: true }
-      : pickBehavior(entry.override ?? this.initialOf(entry), parts, this.stepper(entry));
-    if (!behavior) return this.refuse(request, 'no-behavior', entry);
+    const parts: RequestParts = {
+      pathParams: best.pathParams,
+      query: best.query,
+      headers: request.headers ?? {},
+      body: request.body,
+    };
+    const catchMode = !pushed && this.catchModeKeys.has(entry.key);
+    const picked = catchMode ? undefined : pickBehavior(entry.override ?? this.initialOf(entry), parts, this.stepper(entry));
+    if (!catchMode && !picked) return this.refuse(request, 'no-behavior', entry);
+    // Chosen on purpose, so strict mode lets it through.
+    if (picked && 'passthrough' in picked) return undefined;
+    const caught = catchMode || (picked && 'break' in picked) ? this.newCaught(args) : undefined;
+    const behavior: MockBehavior = caught || !picked ? { loading: true } : picked;
 
     let settle!: (result: MockResult) => void;
     const result = new Promise<MockResult>((resolve) => (settle = resolve));
-    const pending: Pending = { settle, caught, parts };
+    const pending: Pending = { settle, caught, parts, request: { args, info } };
     entry.pending.add(pending);
     entry.state.status = 'loading';
     // Emitted once the request is held, so the event reports it among the held requests.
@@ -927,7 +1017,12 @@ export class MockRuntime {
       },
       cancel: () => {
         if (pending.timer !== undefined) clearTimeout(pending.timer);
-        if (entry.pending.delete(pending)) this.stateChanged(entry);
+        if (!entry.pending.delete(pending)) return;
+        // The app gave up (aborted, timed out): nothing is loading any more, unless the endpoint loads by itself.
+        if (entry.pending.size === 0 && entry.state.status === 'loading' && !this.loadsByItself(entry)) {
+          entry.state.status = 'idle';
+        }
+        this.stateChanged(entry);
       },
     };
   }
@@ -952,6 +1047,35 @@ export class MockRuntime {
     const response = toResponse({ error: { message }, status: UNMATCHED_STATUS });
     if (entry) this.emit(entry, { type: 'respond', status: response.status, ts: Date.now() });
     return { result: Promise.resolve(response), onProgress: () => undefined, cancel: () => undefined };
+  }
+
+  /** Its behavior holds every request (`loading` / `timeout`), so the endpoint shows as loading even with none. */
+  private loadsByItself(entry: Entry): boolean {
+    const effective = entry.override ?? (typeof entry.initial === 'function' ? undefined : entry.initial);
+    return !!effective && ('loading' in effective || 'timeout' in effective);
+  }
+
+  private newCaught(args: unknown[]): HeldRequest {
+    return { requestId: `req-${++this.reqCount}`, args, ts: Date.now() };
+  }
+
+  /**
+   * Answers one held request — caught by catch mode or a `break` behavior — with `behavior`, leaving the endpoint's
+   * behavior as it is (`resolve`, `fail`, … change it for every request). `{ passthrough: true }` sends it on to the
+   * real API. Returns whether a request with that ID was held.
+   */
+  answerHeld(requestId: string, behavior: MockBehavior): boolean {
+    for (const entry of this.entries.values()) {
+      for (const pending of entry.pending) {
+        if (pending.caught?.requestId !== requestId) continue;
+        pending.caught = undefined;
+        this.apply(entry, pending, behavior);
+        // Still waiting (it was answered with `loading` or `timeout`): no longer held, but its state may show it.
+        if (entry.pending.has(pending) && !pending.caught) this.stateChanged(entry);
+        return true;
+      }
+    }
+    return false;
   }
 
   private initialOf(entry: Entry): MockBehaviorOrCases | undefined {
@@ -980,14 +1104,22 @@ export class MockRuntime {
           entry.state.progress = step;
           pending.progress?.(step);
         }
+        this.stateChanged(entry);
         this.apply(entry, pending, rest as MockBehavior);
       });
       return;
     }
-    if (!behavior) {
+    if (!behavior || 'passthrough' in behavior) {
       this.finish(entry, pending, 'passthrough');
-    } else if ('loading' in behavior) {
-      // stays pending until the endpoint is resolved, failed or reset
+    } else if ('loading' in behavior || 'timeout' in behavior) {
+      // stays pending until the endpoint is resolved, failed or reset (or the app gives up)
+    } else if ('break' in behavior) {
+      if (pending.caught) return;
+      pending.caught = this.newCaught(pending.request.args);
+      this.emit(entry, { type: 'caught', ...pending.caught, ...pending.request.info });
+    } else if ('networkError' in behavior) {
+      if (behavior.delay) pending.timer = setTimeout(() => this.finish(entry, pending, 'network-error'), behavior.delay);
+      else this.finish(entry, pending, 'network-error');
     } else if (behavior.delay) {
       pending.timer = setTimeout(() => this.finish(entry, pending, toResponse(behavior, entry.meta)), behavior.delay);
     } else {
@@ -1000,6 +1132,9 @@ export class MockRuntime {
     if (pending.timer !== undefined) clearTimeout(pending.timer);
     if (result === 'passthrough') {
       entry.state.status = 'idle';
+    } else if (result === 'network-error') {
+      entry.state.status = 'error';
+      entry.state.error = NETWORK_ERROR;
     } else if (result.status >= 400) {
       // progress intentionally kept — shows where the transfer was when it failed
       entry.state.status = 'error';
@@ -1010,8 +1145,8 @@ export class MockRuntime {
       entry.state.error = undefined;
       entry.state.progress = undefined;
     }
-    if (result !== 'passthrough') this.emit(entry, { type: 'respond', status: result.status, ts: Date.now() });
-    else this.stateChanged(entry);
+    if (result === 'passthrough') this.stateChanged(entry);
+    else this.emit(entry, { type: 'respond', status: result === 'network-error' ? 0 : result.status, ts: Date.now() });
     pending.settle(result);
   }
 
@@ -1030,7 +1165,7 @@ export class MockRuntime {
     entry.override = behavior;
     if (entry.pending.size > 0) {
       for (const pending of [...entry.pending]) this.apply(entry, pending, behavior ?? this.initialOf(entry));
-      if (behavior && 'loading' in behavior) entry.state.status = 'loading';
+      if (behavior && ('loading' in behavior || 'timeout' in behavior)) entry.state.status = 'loading';
       return;
     }
     if (behavior !== undefined || entry.initial !== undefined) this.reloadLive(entry);
@@ -1038,9 +1173,12 @@ export class MockRuntime {
     const effective = behavior ?? (typeof entry.initial === 'function' ? undefined : entry.initial);
     if (effective && ('cases' in effective || 'sequence' in effective)) {
       // depends on the request: nothing to show before one comes
-    } else if (effective && 'loading' in effective) {
+    } else if (effective && ('loading' in effective || 'timeout' in effective)) {
       entry.state.status = 'loading';
-    } else if (effective) {
+    } else if (effective && 'networkError' in effective) {
+      entry.state.status = 'error';
+      entry.state.error = NETWORK_ERROR;
+    } else if (effective && answers(effective)) {
       const response = toResponse(effective, entry.meta);
       entry.state.status = response.status >= 400 ? 'error' : 'resolved';
       if (response.status >= 400) entry.state.error = response.value;

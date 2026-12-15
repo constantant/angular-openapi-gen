@@ -101,10 +101,17 @@ provideMockEndpoint(FIND_PETS_BY_STATUS_MOCK, { value: [] });
 | `{ loading: true }` | Holds every request open until you `resolve` / `fail` it |
 | `{ error }` | Responds with a failing status (500) and `error` as the body |
 | `{ error, delay: ms }` | Fails after `ms` ms |
+| `{ networkError: true, delay?: ms }` | Fails without a response, as an unreachable server does: `fetch` rejects with a `TypeError`, an `XMLHttpRequest` fires `error` with status 0 (Angular: `HttpErrorResponse` with status 0) |
+| `{ timeout: true }` | Never answers, as a hanging server: the request ends only when the app gives up (aborts, an RxJS `timeout()`, an `XMLHttpRequest` `timeout`) |
+| `{ break: true }` | Holds each request as caught (like catch mode) until it is answered from outside, e.g. `runtime.answerHeld()` |
+| `{ passthrough: true }` | Sends the request to the real API, also in strict mode; useful as one case or one step of a sequence |
 | _(no behavior)_ | Passes through to the real API |
 
 `value` and `error` behaviors also take `status` and `headers`; every behavior takes
 `progress: MockProgress[]` (see [progress](#upload--download-progress)).
+
+An `XMLHttpRequest` with a `timeout` gets its `timeout` event when a mocked answer takes longer than that, as it
+would from a slow server.
 
 - **`value` is the full response type.** There is no `DeepPartial`: with `--validateResponses` a
   mocked response is validated like a real one, so a fixture has to satisfy the schema.
@@ -398,9 +405,10 @@ bundled with esbuild on first use. `@playwright/test` is an optional peer depend
 #### Different answers for different requests
 
 One endpoint, several answers: a bond that is found and one that is refused, a search that finds
-nothing. `when()` matches the path parameters (as strings, in template order) and/or query values
-(the request may carry more); the first case set answers, and every other request gets the
-endpoint's own behavior:
+nothing. `when()` matches the path parameters (as strings, in template order), query values, headers
+the app set (names in any casing) and what the JSON body contains — the request may carry more, and
+an object in `body` matches when the properties it names match (arrays must be equal). The first case
+set answers, and every other request gets the endpoint's own behavior:
 
 ```typescript
 const getBond = api.endpoint('GET_BOND');
@@ -408,6 +416,8 @@ await getBond.resolve(anyBond);                                  // every other 
 await getBond.when({ path: ['XS0000000001'] }).resolve(eDreams);
 await getBond.when({ path: ['US0000000002'] }).fail('403', { title: 'Subscribers only' });
 await api.endpoint('SEARCH').when({ query: { q: 'nothing' } }).resolve([]);
+await api.endpoint('ORDER').when({ body: { payment: { method: 'card' } } }).failWith(402);
+await api.endpoint('LIST').when({ headers: { 'Accept-Language': 'nl' } }).resolve(dutchList);
 ```
 
 A sequence answers in turn, e.g. an expired token once and then the data:
@@ -530,12 +540,14 @@ teardown.
 
 | Member | Description |
 |--------|-------------|
-| `register(key, rule, registration?)` | Add an endpoint; returns an unregister function. `rule` is `{ method, baseUrl, path }` |
+| `register(key, rule, registration?)` | Add an endpoint; returns an unregister function. `rule` is `{ method, baseUrl, path }`. `path` is a template (`/pets/{id}`) and may use wildcards, which are not path parameters: `*` for one segment, `**` for any number (`/orders/*`, `/admin/**`); `method: '*'` matches every method. More literal segments win, then an exact method over `*`, then the later registration |
+| `configureEndpoint(endpoint)` | Register one endpoint of an outside tool, as `configure()` does, without releasing `hold()` |
 | `unregister(key)` | Remove an endpoint |
 | `controls(key)` | The endpoint's `WindowMockEntry`, `undefined` when it is not registered |
 | `setBehavior(key, behavior?)` | Any behavior with every field (`status`, `headers`, `delay`, `progress`), or `MockCases` (an answer per request); `undefined` resets it |
 | `setStrict(prefixes \| false)` / `unmatchedRequests()` | Strict mode: requests under these URL prefixes that no behavior answers get a 501 (`UNMATCHED_STATUS`) instead of the network, and are recorded |
 | `setCatchMode(key, enabled)` / `isCatchMode(key)` | Catch mode, also for a key that is not registered yet |
+| `answerHeld(requestId, behavior)` | Answer one request held by catch mode or `{ break: true }` (`{ passthrough: true }` sends it on); the endpoint's behavior is unchanged. Returns whether it was still held |
 | `hold(timeoutMs)` | Park all requests until `configure()` is called or the timeout passes |
 | `configure(config)` | Deliver endpoints, catch modes and `strict` from outside the app, and release held requests |
 | `observeRequests()` / `observedRequests()` | Start keeping, and read, the distinct requests the page makes (method + URL without query) — the DevTools panel suggests base URLs from them. Off unless called |

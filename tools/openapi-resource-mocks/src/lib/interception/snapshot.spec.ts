@@ -168,8 +168,8 @@ describe('rule IDs, snapshot() and subscribe()', () => {
 
       expect(types()).toEqual(['rule-upserted', 'rule-upserted', 'event:resolve', 'rule-removed']);
       const [added, changed, , removed] = deltas;
-      expect(added).toMatchObject({ type: 'rule-upserted', rule: { id, key: 'LIST', overridden: false } });
-      expect(changed).toMatchObject({ type: 'rule-upserted', rule: { behavior: { value: ['x'] }, overridden: true } });
+      expect(added).toMatchObject({ type: 'rule-upserted', registered: true, rule: { id, key: 'LIST', overridden: false } });
+      expect(changed).toMatchObject({ type: 'rule-upserted', registered: false, rule: { behavior: { value: ['x'] }, overridden: true } });
       expect(removed).toEqual({ type: 'rule-removed', id, key: 'LIST', seq: 4 });
     });
 
@@ -236,14 +236,16 @@ describe('rule IDs, snapshot() and subscribe()', () => {
       runtime.configure({});
       await fetch('/nothing');
 
-      expect(types()).toEqual(['settings', 'settings', 'settings', 'observed', 'unmatched']);
-      expect(deltas.slice(0, 3)).toMatchObject([
-        { strict: false, holding: true },
-        { strict: [''], holding: true },
-        { strict: [''], holding: false }, // configure({}) leaves strict mode alone and releases the hold
+      runtime.observeRequests(); // already on: nothing to report
+      expect(types()).toEqual(['settings', 'settings', 'settings', 'settings', 'observed', 'unmatched']);
+      expect(deltas.slice(0, 4)).toMatchObject([
+        { strict: false, holding: true, observing: false },
+        { strict: false, holding: true, observing: true },
+        { strict: [''], holding: true, observing: true },
+        { strict: [''], holding: false, observing: true }, // configure({}) leaves strict mode alone and releases the hold
       ]);
-      expect(deltas[3]).toMatchObject({ request: { method: 'GET', url: `${location.origin}/nothing` } });
-      expect(deltas[4]).toMatchObject({ request: { method: 'GET', reason: 'no-endpoint' } });
+      expect(deltas[4]).toMatchObject({ request: { method: 'GET', url: `${location.origin}/nothing` } });
+      expect(deltas[5]).toMatchObject({ request: { method: 'GET', reason: 'no-endpoint' } });
     });
 
     it('sends structured-cloneable deltas, binary request bodies included', async () => {

@@ -60,6 +60,9 @@
       ],
       "@angular-openapi-gen/github-data-access/endpoints": [
         "libs/github-data-access/src/mocks.endpoints.ts"
+      ],
+      "@angular-openapi-gen/devtools-protocol": [
+        "./tools/devtools-protocol/src/index.ts"
       ]
     }
   },
