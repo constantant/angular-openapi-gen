@@ -4,7 +4,7 @@
  * page, a Playwright test can load it with `addInitScript` — or for apps not built with Angular.
  */
 export { installMockInterception, uninstallMockInterception } from './lib/interception/install';
-export { MockRuntime, UNMATCHED_STATUS } from './lib/interception/mock-runtime';
+export { MockRuntime, UNMATCHED_STATUS, RUNTIME_SNAPSHOT_VERSION } from './lib/interception/mock-runtime';
 export type {
   MockBehavior,
   MockResponse,
@@ -22,6 +22,12 @@ export type {
   MockBehaviorOrCases,
   MockSequence,
   MockAnswer,
+  RuleSource,
+  RuleState,
+  HeldRequest,
+  RuleSnapshot,
+  RuntimeSnapshot,
+  RuntimeDelta,
 } from './lib/interception/mock-runtime';
 export type { EndpointRule } from './lib/interception/url-matcher';
 export type { WindowMockEntry } from './lib/window-mock-entry';

@@ -539,6 +539,19 @@ teardown.
 | `hold(timeoutMs)` | Park all requests until `configure()` is called or the timeout passes |
 | `configure(config)` | Deliver endpoints, catch modes and `strict` from outside the app, and release held requests |
 | `observeRequests()` / `observedRequests()` | Start keeping, and read, the distinct requests the page makes (method + URL without query) — the DevTools panel suggests base URLs from them. Off unless called |
+| `ruleId(key)` | The endpoint's rule ID: generated (`rule-1`, …) or the `id` a tool passed to `configure()`, and kept for as long as the runtime has the endpoint, re-registration included |
+| `snapshot()` | Everything at once, structured-cloneable (`RuntimeSnapshot`): each endpoint's ID, key, source (`'app'` / `'tool'`), rule, meta, behavior, catch mode, state and held requests, plus catch modes, strict mode, hold, observed and unmatched requests |
+| `subscribe(listener)` | Every change from now on, synchronously and numbered by `seq` (`RuntimeDelta`): `rule-upserted`, `rule-removed`, `event` (with the endpoint's state), `state`, `catch-mode`, `settings`, `observed`, `unmatched`. Returns an unsubscribe function |
+
+A tool that forwards them (a DevTools extension, a test harness) follows the runtime without missing
+a change by sending the deltas from the moment it subscribes, then the snapshot. The receiving side
+applies the snapshot and only the deltas whose `seq` is above the snapshot's:
+
+```ts
+const runtime = installMockInterception();
+runtime.subscribe((delta) => send({ type: 'delta', delta }));
+send({ type: 'snapshot', snapshot: runtime.snapshot() });
+```
 
 ### `openApiMock(key)` / `window.__openApiMocks__[key]`
 

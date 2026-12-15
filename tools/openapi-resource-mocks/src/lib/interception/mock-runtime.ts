@@ -138,6 +138,11 @@ export interface Interception {
 /** One endpoint handed to {@link MockRuntime.configure} by a tool outside the app (the DevTools extension). */
 export interface ConfiguredEndpoint {
   key: string;
+  /**
+   * The rule ID the tool knows the endpoint by; generated when absent or already taken. Ignored for a
+   * key that is registered already: a rule keeps its ID for as long as the runtime has it.
+   */
+  id?: string;
   rule: EndpointRule;
   meta?: MockResourceMeta;
   /** What the tool last set (`resolve` / `fail` / `setLoading` / cases); `reset()` drops it. */
@@ -191,6 +196,94 @@ export interface MockRegistration {
   behavior?: MockBehaviorOrCases | (() => MockBehavior | undefined);
 }
 
+/**
+ * Who registered an endpoint: the app (`provideMockEndpoint`, `/testing`, {@link MockRuntime.register}) or a tool
+ * from outside it ({@link MockRuntime.configure}, the `register` control event). An app that registers a key a tool
+ * created takes it over: the source becomes `'app'`.
+ */
+export type RuleSource = 'app' | 'tool';
+
+/** What an endpoint shows right now, as `getState()` reports it. */
+export interface RuleState {
+  status: string;
+  value: unknown;
+  error: unknown;
+  progress: MockProgress | undefined;
+  requestCount: number;
+}
+
+/** A request held open by catch mode. Binary args are replaced by placeholders (`[Blob]`, `[FormData]`, …). */
+export interface HeldRequest {
+  requestId: string;
+  args: unknown[];
+  ts: number;
+}
+
+/** One registered endpoint, as {@link MockRuntime.snapshot} and its deltas describe it. */
+export interface RuleSnapshot {
+  /** Stable for as long as the runtime has the endpoint, re-registration included. */
+  id: string;
+  key: string;
+  source: RuleSource;
+  rule: EndpointRule;
+  meta?: MockResourceMeta;
+  /**
+   * What answers the next request: what was set from outside, else what the endpoint was registered with. Absent when
+   * nothing is set, or when a function decides per request (`dynamic`). Shared with the runtime: do not mutate it.
+   */
+  behavior?: MockBehaviorOrCases;
+  /** `behavior` was set at runtime (`resolve`, `fail`, `setBehavior`, the DevTools panel) and wins until `reset()`. */
+  overridden: boolean;
+  /** The endpoint was registered with a function that picks a behavior per request. */
+  dynamic: boolean;
+  catchMode: boolean;
+  state: RuleState;
+  /** Requests catch mode is holding open, oldest first. */
+  held: HeldRequest[];
+}
+
+/** The version of {@link RuntimeSnapshot} and {@link RuntimeDelta}; bumped on any incompatible change. */
+export const RUNTIME_SNAPSHOT_VERSION = 1;
+
+/** Everything a tool needs to show the runtime, read at once with {@link MockRuntime.snapshot}. */
+export interface RuntimeSnapshot {
+  version: typeof RUNTIME_SNAPSHOT_VERSION;
+  /** The `seq` of the last delta sent before the snapshot was taken: later deltas are newer than it. */
+  seq: number;
+  /** In registration order. */
+  rules: RuleSnapshot[];
+  /** Keys with catch mode on, registered or not. */
+  catchModes: string[];
+  strict: string[] | false;
+  /** Requests are parked until `configure()`; see {@link MockRuntime.hold}. */
+  holding: boolean;
+  /** The distinct requests seen, or `false` when {@link MockRuntime.observeRequests} was never called. */
+  observed: ObservedRequest[] | false;
+  unmatched: UnmatchedRequest[];
+}
+
+/**
+ * A change, delivered to {@link MockRuntime.subscribe} listeners synchronously as it happens. `seq` increases by one
+ * per delta. Every delta is structured-cloneable, so a tool can forward it as is (DOM event, `postMessage`).
+ */
+export type RuntimeDelta = { seq: number } & (
+  /** Registered, or its configuration changed: rule, meta, behavior, catch mode or source. */
+  | { type: 'rule-upserted'; rule: RuleSnapshot }
+  | { type: 'rule-removed'; id: string; key: string }
+  /** Something happened to an endpoint (a request, a response, …); `state` and `held` are as it left them. */
+  | { type: 'event'; id: string; key: string; event: MockEvent; state: RuleState; held: HeldRequest[] }
+  /** The state or held requests of an endpoint changed without an event (a request began, passed through, was aborted). */
+  | { type: 'state'; id: string; key: string; state: RuleState; held: HeldRequest[] }
+  /** Catch mode of a key changed, registered or not. */
+  | { type: 'catch-mode'; key: string; enabled: boolean }
+  | { type: 'settings'; strict: string[] | false; holding: boolean }
+  | { type: 'observed'; request: ObservedRequest }
+  | { type: 'unmatched'; request: UnmatchedRequest }
+);
+
+/** Distributes `Omit` over a union, so each delta keeps its own fields. */
+type DeltaInput = RuntimeDelta extends infer D ? (D extends RuntimeDelta ? Omit<D, 'seq'> : never) : never;
+
 interface Pending {
   settle(result: MockResult): void;
   /** Set while the request is held by catch mode. */
@@ -216,7 +309,10 @@ const WeakRefCtor = (globalThis as { WeakRef?: new <T extends object>(target: T)
 const PUSH_WINDOW_MS = 2000;
 
 interface Entry {
+  id: string;
   key: string;
+  source: RuleSource;
+  rule: EndpointRule;
   matcher: EndpointMatcher;
   order: number;
   meta?: MockResourceMeta;
@@ -226,7 +322,7 @@ interface Entry {
   pending: Set<Pending>;
   history: MockEvent[];
   listeners: Set<(event: MockEvent) => void>;
-  state: { status: string; value: unknown; error: unknown; progress: MockProgress | undefined; requestCount: number };
+  state: RuleState;
   /** Requests expected from resources reloaded by a mock edit: they are answered, never caught. */
   pushed: { count: number; until: number };
   /** How many requests each sequence of the endpoint has answered (a new behavior is a new object, a new count). */
@@ -311,6 +407,9 @@ export class MockRuntime {
   private readonly unmatched: UnmatchedRequest[] = [];
   private order = 0;
   private reqCount = 0;
+  private idCount = 0;
+  private readonly subscribers = new Set<(delta: RuntimeDelta) => void>();
+  private seq = 0;
   private readonly onControl = (e: Event): void => this.control((e as CustomEvent<ControlDetail>).detail);
 
   constructor() {
@@ -356,18 +455,45 @@ export class MockRuntime {
   dispose(): void {
     this.resources.clear();
     for (const key of [...this.entries.keys()]) this.unregister(key);
+    this.subscribers.clear();
     if (typeof document !== 'undefined') document.removeEventListener('openapi-mock-control', this.onControl);
   }
 
   /**
-   * Registers (or re-registers) an endpoint. Re-registering a key keeps its override, catch mode
+   * Registers (or re-registers) an endpoint. Re-registering a key keeps its ID, override, catch mode
    * and history, so an endpoint created from the DevTools panel is taken over in place when the
    * app registers the same key. Returns a function that removes the endpoint.
    */
   register(key: string, rule: EndpointRule, registration: MockRegistration = {}): () => void {
+    this.add(key, rule, registration, 'app');
+    return () => this.unregister(key);
+  }
+
+  /** The ID of the endpoint registered as `key`; see {@link RuleSnapshot.id}. */
+  ruleId(key: string): string | undefined {
+    return this.entries.get(key)?.id;
+  }
+
+  private newId(wanted: string | undefined): string {
+    const taken = (id: string): boolean => [...this.entries.values()].some((e) => e.id === id);
+    if (wanted && !taken(wanted)) return wanted;
+    let id: string;
+    do id = `rule-${++this.idCount}`; while (taken(id));
+    return id;
+  }
+
+  private add(
+    key: string,
+    rule: EndpointRule,
+    registration: MockRegistration & { id?: string; override?: MockBehaviorOrCases },
+    source: RuleSource,
+  ): void {
     const existing = this.entries.get(key);
     const entry: Entry = existing ?? {
+      id: this.newId(registration.id),
       key,
+      source,
+      rule,
       matcher: compileEndpointRule(rule),
       order: 0,
       pending: new Set(),
@@ -377,16 +503,19 @@ export class MockRuntime {
       pushed: { count: 0, until: 0 },
       steps: new WeakMap(),
     };
+    entry.rule = rule;
     entry.matcher = compileEndpointRule(rule);
+    entry.source = source;
     entry.order = ++this.order;
     if (registration.meta) entry.meta = registration.meta;
     if (registration.behavior) entry.initial = registration.behavior;
+    if (registration.override) entry.override = registration.override;
     this.entries.set(key, entry);
+    this.ruleChanged(entry);
     if (!existing) {
       this.exposeToWindow(entry);
       this.claimRealResponse(entry);
     }
-    return () => this.unregister(key);
   }
 
   unregister(key: string): void {
@@ -395,6 +524,92 @@ export class MockRuntime {
     for (const pending of [...entry.pending]) this.finish(entry, pending, 'passthrough');
     this.entries.delete(key);
     if (typeof window !== 'undefined') delete window.__openApiMocks__?.[key];
+    this.publish({ type: 'rule-removed', id: entry.id, key });
+  }
+
+  /**
+   * Everything a tool needs to show the runtime: the endpoints with their rule, behavior, state and held requests,
+   * plus catch modes, strict mode, hold and the requests seen. Structured-cloneable. To follow changes without a
+   * gap, {@link subscribe} first, then take the snapshot and drop deltas whose `seq` is not above its `seq`.
+   */
+  snapshot(): RuntimeSnapshot {
+    return {
+      version: RUNTIME_SNAPSHOT_VERSION,
+      seq: this.seq,
+      rules: [...this.entries.values()].sort((a, b) => a.order - b.order).map((entry) => this.describe(entry)),
+      catchModes: [...this.catchModeKeys],
+      strict: this.strictPrefixes ? [...this.strictPrefixes] : false,
+      holding: this.held !== undefined,
+      observed: this.observed ? this.observedRequests() : false,
+      unmatched: this.unmatchedRequests(),
+    };
+  }
+
+  /**
+   * Calls `listener` with every change from now on, synchronously, in order (see {@link RuntimeDelta}). A listener
+   * that throws does not stop the others or the request; its error is reported asynchronously. Returns a function
+   * that unsubscribes.
+   */
+  subscribe(listener: (delta: RuntimeDelta) => void): () => void {
+    this.subscribers.add(listener);
+    return () => {
+      this.subscribers.delete(listener);
+    };
+  }
+
+  private publish(delta: DeltaInput): void {
+    if (this.subscribers.size === 0) return;
+    const sent = { ...delta, seq: ++this.seq } as RuntimeDelta;
+    for (const listener of [...this.subscribers]) {
+      try {
+        listener(sent);
+      } catch (error) {
+        setTimeout(() => {
+          throw error;
+        });
+      }
+    }
+  }
+
+  private describe(entry: Entry): RuleSnapshot {
+    const dynamic = typeof entry.initial === 'function';
+    const behavior = entry.override ?? (dynamic ? undefined : (entry.initial as MockBehaviorOrCases | undefined));
+    return {
+      id: entry.id,
+      key: entry.key,
+      source: entry.source,
+      rule: { ...entry.rule },
+      ...(entry.meta ? { meta: entry.meta } : {}),
+      ...(behavior !== undefined ? { behavior } : {}),
+      overridden: entry.override !== undefined,
+      dynamic,
+      catchMode: this.catchModeKeys.has(entry.key),
+      state: { ...entry.state },
+      held: this.heldOf(entry),
+    };
+  }
+
+  private heldOf(entry: Entry): HeldRequest[] {
+    const held: HeldRequest[] = [];
+    for (const pending of entry.pending) {
+      if (pending.caught) held.push({ ...pending.caught, args: pending.caught.args.map(sanitizeArg) });
+    }
+    return held;
+  }
+
+  /** Reports a change of state or held requests that came with no event. */
+  private stateChanged(entry: Entry): void {
+    if (this.subscribers.size === 0 || this.entries.get(entry.key) !== entry) return;
+    this.publish({ type: 'state', id: entry.id, key: entry.key, state: { ...entry.state }, held: this.heldOf(entry) });
+  }
+
+  private ruleChanged(entry: Entry): void {
+    if (this.subscribers.size === 0 || this.entries.get(entry.key) !== entry) return;
+    this.publish({ type: 'rule-upserted', rule: this.describe(entry) });
+  }
+
+  private settingsChanged(): void {
+    this.publish({ type: 'settings', strict: this.strictPrefixes ? [...this.strictPrefixes] : false, holding: this.held !== undefined });
   }
 
   /** The controls of a registered endpoint — the same object as `window.__openApiMocks__[key]`. */
@@ -407,15 +622,21 @@ export class MockRuntime {
   }
 
   setCatchMode(key: string, enabled: boolean): void {
+    if (this.catchModeKeys.has(key) === enabled) return;
+    const entry = this.entries.get(key);
     if (enabled) {
       this.catchModeKeys.add(key);
-      return;
+    } else {
+      this.catchModeKeys.delete(key);
+      // Requests that catch mode is holding would otherwise hang: let them continue as if they had
+      // never been caught — the endpoint's behavior, or the real API when it has none.
+      if (entry) this.releaseCaught(entry);
     }
-    this.catchModeKeys.delete(key);
-    // Requests that catch mode is holding would otherwise hang: let them continue as if they had
-    // never been caught — the endpoint's behavior, or the real API when it has none.
-    const entry = this.entries.get(key);
-    if (!entry) return;
+    this.publish({ type: 'catch-mode', key, enabled });
+    if (entry) this.ruleChanged(entry);
+  }
+
+  private releaseCaught(entry: Entry): void {
     for (const pending of [...entry.pending]) {
       if (!pending.caught) continue;
       pending.caught = undefined;
@@ -432,12 +653,15 @@ export class MockRuntime {
     if (this.held) return;
     this.held = [];
     setTimeout(() => this.release(), timeoutMs);
+    this.settingsChanged();
   }
 
   private release(): void {
     const held = this.held;
+    if (!held) return;
     this.held = undefined;
-    held?.forEach((resume) => resume());
+    this.settingsChanged();
+    held.forEach((resume) => resume());
   }
 
   /**
@@ -449,6 +673,7 @@ export class MockRuntime {
    */
   setStrict(prefixes: string[] | false): void {
     this.strictPrefixes = prefixes === false ? undefined : [...prefixes];
+    this.settingsChanged();
   }
 
   /** The requests strict mode refused since the runtime was installed. */
@@ -484,11 +709,17 @@ export class MockRuntime {
     this.release();
   }
 
-  private registerConfigured({ key, rule, meta, behavior }: ConfiguredEndpoint): void {
-    // An endpoint the app registered itself keeps its rule: the app knows its real base URL.
-    if (!this.entries.has(key)) this.register(key, rule, { meta });
+  private registerConfigured({ key, id, rule, meta, behavior }: ConfiguredEndpoint): void {
     const entry = this.entries.get(key);
-    if (entry && behavior) entry.override = behavior;
+    if (!entry) {
+      this.add(key, rule, { id, meta, override: behavior }, 'tool');
+      return;
+    }
+    // An endpoint the app registered itself keeps its rule: the app knows its real base URL.
+    if (behavior) {
+      entry.override = behavior;
+      this.ruleChanged(entry);
+    }
   }
 
   /**
@@ -516,6 +747,7 @@ export class MockRuntime {
       const id = `${observed.method} ${observed.url}`;
       if (this.observed.has(id)) return;
       this.observed.set(id, observed);
+      this.publish({ type: 'observed', request: { ...observed } });
       // Tools that are already listening learn about it right away; others read observedRequests().
       if (typeof document !== 'undefined') {
         document.dispatchEvent(new CustomEvent('openapi-mock-observed', { detail: observed }));
@@ -672,7 +904,6 @@ export class MockRuntime {
     const caught = !pushed && this.catchModeKeys.has(entry.key)
       ? { requestId: `req-${++this.reqCount}`, args, ts: Date.now() }
       : undefined;
-    if (caught) this.emit(entry, { type: 'caught', ...caught, ...info });
     const parts: RequestParts = { pathParams: best.pathParams, query: best.query };
     const behavior: MockBehavior | undefined = caught
       ? { loading: true }
@@ -684,6 +915,9 @@ export class MockRuntime {
     const pending: Pending = { settle, caught, parts };
     entry.pending.add(pending);
     entry.state.status = 'loading';
+    // Emitted once the request is held, so the event reports it among the held requests.
+    if (caught) this.emit(entry, { type: 'caught', ...caught, ...info });
+    else this.stateChanged(entry);
     this.apply(entry, pending, behavior);
 
     return {
@@ -693,7 +927,7 @@ export class MockRuntime {
       },
       cancel: () => {
         if (pending.timer !== undefined) clearTimeout(pending.timer);
-        entry.pending.delete(pending);
+        if (entry.pending.delete(pending)) this.stateChanged(entry);
       },
     };
   }
@@ -707,6 +941,7 @@ export class MockRuntime {
     const method = request.method.toUpperCase();
     const refused: UnmatchedRequest = { method, url: request.url, reason, ...(entry ? { key: entry.key } : {}), ts: Date.now() };
     this.unmatched.push(refused);
+    this.publish({ type: 'unmatched', request: { ...refused } });
     if (typeof document !== 'undefined') {
       document.dispatchEvent(new CustomEvent('openapi-mock-unmatched', { detail: refused }));
     }
@@ -776,6 +1011,7 @@ export class MockRuntime {
       entry.state.progress = undefined;
     }
     if (result !== 'passthrough') this.emit(entry, { type: 'respond', status: result.status, ts: Date.now() });
+    else this.stateChanged(entry);
     pending.settle(result);
   }
 
@@ -786,6 +1022,11 @@ export class MockRuntime {
    * endpoint has a behavior: with none the request would go to the real API.
    */
   private setOverride(entry: Entry, behavior: MockBehaviorOrCases | undefined): void {
+    this.storeOverride(entry, behavior);
+    this.ruleChanged(entry);
+  }
+
+  private storeOverride(entry: Entry, behavior: MockBehaviorOrCases | undefined): void {
     entry.override = behavior;
     if (entry.pending.size > 0) {
       for (const pending of [...entry.pending]) this.apply(entry, pending, behavior ?? this.initialOf(entry));
@@ -880,11 +1121,14 @@ export class MockRuntime {
   private emit(entry: Entry, event: MockEvent): void {
     entry.history.push(event);
     entry.listeners.forEach((cb) => cb(event));
-    if (typeof document === 'undefined') return;
     const safe =
       event.type === 'request' || event.type === 'caught'
         ? { ...event, args: event.args.map(sanitizeArg) }
         : event;
+    if (this.subscribers.size > 0 && this.entries.get(entry.key) === entry) {
+      this.publish({ type: 'event', id: entry.id, key: entry.key, event: safe, state: { ...entry.state }, held: this.heldOf(entry) });
+    }
+    if (typeof document === 'undefined') return;
     document.dispatchEvent(new CustomEvent('openapi-mock-event', { detail: { key: entry.key, event: safe } }));
   }
 
