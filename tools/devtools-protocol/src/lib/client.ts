@@ -23,6 +23,11 @@ export interface RuntimeClient {
    * or is incompatible, and on dispose.
    */
   command(command: RuntimeCommand): Promise<unknown>;
+  /**
+   * Says `hello` again, for a channel that was re-established (the page's content script reconnected): the runtime
+   * may be a new one that announced `ready` before anyone listened. Commands still waiting are rejected.
+   */
+  reconnect(): void;
   dispose(): void;
 }
 
@@ -128,6 +133,12 @@ export function createRuntimeClient(
         pending.set(id, { resolve, reject, timer });
         transport.send({ type: 'command', id, command });
       });
+    },
+    reconnect: () => {
+      if (status === 'disposed') return;
+      rejectAll('The connection to the runtime was re-established before it answered.');
+      hello();
+      notify();
     },
     dispose: () => {
       if (status === 'disposed') return;

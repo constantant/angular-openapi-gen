@@ -1,0 +1,14 @@
+:root { color-scheme: light dark; font: 12px/1.4 system-ui, sans-serif; }
+body { margin: 0; padding: 8px 12px; }
+header { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+h2 { font-size: 12px; margin: 12px 0 4px; text-transform: uppercase; opacity: 0.7; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { padding: 4px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+.held li { border: 0; padding-left: 16px; }
+.actions { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+.pill { padding: 0 6px; border-radius: 8px; background: color-mix(in srgb, currentColor 12%, transparent); }
+.pill.catch { background: #f5a623; color: #000; }
+.error { color: #d93025; min-height: 1em; margin: 4px 0; }
+.value { display: block; margin: 4px 0; }
+.value textarea { display: block; width: 100%; font: 12px ui-monospace, monospace; box-sizing: border-box; }
+pre { font: 11px ui-monospace, monospace; white-space: pre-wrap; }

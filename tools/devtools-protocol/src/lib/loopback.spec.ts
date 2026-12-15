@@ -7,7 +7,15 @@ import {
 import { createRuntimeClient, type RuntimeClient } from './client';
 import { PROTOCOL_VERSION, type ClientMessage, type RuntimeMessage } from './messages';
 import { serveRuntime } from './serve-runtime';
-import { clientDomTransport, memoryChannel, runtimeDomTransport, type Transport } from './transport';
+import {
+  broadcastChannelTransport,
+  clientDomTransport,
+  memoryChannel,
+  portTransport,
+  runtimeDomTransport,
+  type PortLike,
+  type Transport,
+} from './transport';
 
 const BASE = 'https://api.example.com/v2';
 const PETS = { method: 'get', baseUrl: BASE, path: '/pets' };
@@ -229,6 +237,85 @@ describe('a client following a real runtime', () => {
     await settle();
     expect(client.snapshot()).toBe(before);
     expect(runtime.isCatchMode('A')).toBe(false);
+  });
+
+  it('reconnect() starts over: a waiting command is rejected and a fresh snapshot arrives', async () => {
+    await settle();
+    // A command the runtime will never see: the channel is cut while it is on its way.
+    const [, deadClientEnd] = memoryChannel<RuntimeMessage, ClientMessage>();
+    const cut = createRuntimeClient(deadClientEnd);
+    const lost = cut.command({ type: 'observe-requests' });
+    cut.reconnect();
+    await expect(lost).rejects.toThrow('re-established');
+    expect(cut.status()).toBe('connecting');
+    cut.dispose();
+
+    runtime.register('LIST', PETS);
+    client.reconnect();
+    expect(client.status()).toBe('connecting');
+    await settle();
+    expect(client.status()).toBe('connected');
+    expect(client.snapshot()).toEqual(runtime.snapshot());
+  });
+
+  it('works over a port, carrying other messages beside the protocol', async () => {
+    client.dispose();
+    stopServing();
+    // Two ends of a fake chrome.runtime.Port pair.
+    const fakePort = (): PortLike & { peer?: PortLike & { listeners: Set<(m: unknown) => void> }; listeners: Set<(m: unknown) => void> } => {
+      const listeners = new Set<(m: unknown) => void>();
+      const port = {
+        listeners,
+        peer: undefined as undefined | (PortLike & { listeners: Set<(m: unknown) => void> }),
+        postMessage: (m: unknown) => {
+          const copy = structuredClone(m);
+          queueMicrotask(() => port.peer?.listeners.forEach((l) => l(copy)));
+        },
+        onMessage: { addListener: (l: (m: unknown) => void) => listeners.add(l), removeListener: (l: (m: unknown) => void) => listeners.delete(l) },
+      };
+      return port;
+    };
+    const pageSide = fakePort();
+    const panelSide = fakePort();
+    pageSide.peer = panelSide;
+    panelSide.peer = pageSide;
+    const other: unknown[] = [];
+    panelSide.onMessage.addListener((m) => (m as { kind?: string }).kind === 'shell' && other.push(m));
+
+    const envelope = <Out, In>() => ({
+      wrap: (message: Out) => ({ kind: 'protocol', message }),
+      unwrap: (raw: unknown) => ((raw as { kind?: string }).kind === 'protocol' ? (raw as { message: In }).message : undefined),
+    });
+    const stop = serveRuntime(runtime, portTransport(pageSide, envelope<RuntimeMessage, ClientMessage>()));
+    const portClient = createRuntimeClient(portTransport(panelSide, envelope<ClientMessage, RuntimeMessage>()));
+    pageSide.postMessage({ kind: 'shell', type: 'page-attached' });
+    runtime.register('LIST', PETS);
+    await settle();
+    await portClient.command({ type: 'set-catch-mode', key: 'LIST', enabled: true });
+    expect(portClient.snapshot()).toEqual(runtime.snapshot());
+    expect(other).toEqual([{ kind: 'shell', type: 'page-attached' }]);
+    portClient.dispose();
+    stop();
+    stopServing = () => undefined;
+  });
+
+  it('works over a BroadcastChannel between two pages of one origin', async () => {
+    client.dispose();
+    stopServing();
+    const name = `oarm-test-${Math.random()}`;
+    const runtimeSide = broadcastChannelTransport<RuntimeMessage, ClientMessage>(name, 'runtime');
+    const clientSide = broadcastChannelTransport<ClientMessage, RuntimeMessage>(name, 'client');
+    const stop = serveRuntime(runtime, runtimeSide);
+    const bcClient = createRuntimeClient(clientSide);
+    runtime.register('LIST', PETS);
+    await expect.poll(() => bcClient.status()).toBe('connected');
+    await bcClient.command({ type: 'set-catch-mode', key: 'LIST', enabled: true });
+    expect(bcClient.snapshot()).toEqual(runtime.snapshot());
+    bcClient.dispose();
+    stop();
+    runtimeSide.close();
+    clientSide.close();
+    stopServing = () => undefined;
   });
 
   it('works over DOM events on the page, as the extension will use it', async () => {

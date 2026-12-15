@@ -62,6 +62,9 @@ tools/
                               # a client (v2 DevTools extension, tests) — serveRuntime, createRuntimeClient,
                               # applyDelta, transports, guards. See docs/design/devtools-v2.md
 
+  openapi-resource-devtools-v2/ # v2 extension shell (preview, not released): optional host permissions,
+                              # relay-only SW, minimal protocol panel; e2e loads it in Chromium. See its README
+
   openapi-resource-devtools/  # Chrome Extension shell (manifest, content script, service worker,
                               # devtools page). Panel UI lives in apps/devtools-panel/.
     src/
