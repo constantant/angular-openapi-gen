@@ -6,7 +6,7 @@ import {
   type RuntimeClient,
   type RuntimeMessage,
 } from '@angular-openapi-gen/devtools-protocol';
-import { PANEL_PORT_PREFIX, isEnvelope, type PanelNotice, type PanelRequest } from '../shared/shell-messages';
+import { PANEL_PORT_PREFIX, isEnvelope, type PanelNotice, type PanelRequest } from './shell-messages';
 
 /** How the panel reaches the runtime: through the extension, or (loopback) a BroadcastChannel to a page beside it. */
 export interface PanelConnection {

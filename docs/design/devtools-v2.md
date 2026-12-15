@@ -127,6 +127,13 @@ Out of scope for 2.0: WebSocket/SSE interception, GraphQL, hosted sharing of rep
   client and stores. The panel also opens as a normal page (`panel.html?tabId=<n>`). That is used
   for the e2e tests and for a detached window.
 
+As built in phase 4: the app is `apps/devtools-panel-v2`, served by the extension at
+`app/app.html?surface=side&tabId=<n>` (a query parameter, not a router route). The toolbar icon opens a side panel
+for that tab only (`sidePanel.setOptions({ tabId, path })`), which follows the tab and hides behind other tabs. The
+click grants `activeTab`, so the panel can read the tab's address before the site is allowed; on a tab it was not
+opened from it asks for that click. Demo mode is one setting for every site. The pack switcher is a native `<select>`;
+the CDK is only used for `LiveAnnouncer` so far. The form editor, Report and deep links are later phases.
+
 ### Concepts in plain language
 
 | Concept | Who sees it | What it is |
@@ -324,8 +331,8 @@ with `source: 'app'`.
 
 ### Extension shell
 
-- **Manifest permissions:** `storage`, `scripting`, `sidePanel`; `optional_host_permissions:
-  ["<all_urls>"]`. There is no static content script and no `tabs` permission.
+- **Manifest permissions:** `storage`, `scripting`, `sidePanel`, `activeTab` (added in phase 4, see above; no install
+  warning); `optional_host_permissions: ["<all_urls>"]`. There is no static content script and no `tabs` permission.
 - **"Allow on this site"** requests the host permission and registers the `document_start`
   scripts for that host (`registerContentScripts`, as v1's Intercept does). The browser prompt names
   the site, which a non-developer can understand.

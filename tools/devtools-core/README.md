@@ -1,6 +1,7 @@
 # devtools-core
 
-The framework-free logic of the v2 DevTools extension: packs and situations. Internal to this workspace, not
+The framework-free logic of the v2 DevTools extension: packs and situations, and the messages between its panels and
+its service worker. Internal to this workspace, not
 published. The service worker, the page script and the panels all use it; it is tested here, without a browser.
 
 - `parsePack(json)`: checks a pack file and returns a `Pack` (with `id` derived from `name` when missing), or throws
@@ -17,6 +18,12 @@ published. The service worker, the page script and the panels all use it; it is 
   its own behavior back).
 - `suggestBaseUrls(operations, observed)` / `findOperation(...)` / `packOperations(pack)`: where an API is served,
   worked out from the requests the page made (ported from the v1 panel).
+- `shell-messages.ts`: the extension's own messages — panel requests (`get-site`, `enable-site`, `add-pack`,
+  `set-situation`, `set-base`, `all-off`, `set-demo`, …), the service worker's notices, what a page is told to
+  apply, port names and `sitePattern(origin)`.
+- `extensionConnection(tabId)` / `loopbackConnection(channel)`: a panel's link to a tab's runtime (a protocol client)
+  and to the service worker, over a port that reconnects when the worker sleeps. Used by the side panel
+  (`apps/devtools-panel-v2`) and the extension's DevTools panel.
 
 A pack (`"pack": 1`):
 

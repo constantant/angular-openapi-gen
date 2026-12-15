@@ -1,0 +1,121 @@
+:host {
+  display: grid;
+  gap: 14px;
+  padding: 14px 16px 20px;
+}
+
+header {
+  display: grid;
+  gap: 2px;
+
+  h1 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+}
+
+.site {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.empty {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+
+  p {
+    margin: 0;
+  }
+
+  .primary {
+    justify-self: start;
+  }
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+
+  &.mocking {
+    background: var(--mocked-bg);
+    color: var(--mocked-fg);
+    font-weight: 600;
+  }
+}
+
+.hint,
+.muted {
+  margin: 0;
+  color: var(--muted);
+}
+
+.error {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--error-bg);
+  color: var(--error-fg);
+}
+
+.problems {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--warning-bg);
+
+  ul {
+    margin: 0;
+    padding-left: 18px;
+  }
+}
+
+.pack {
+  display: grid;
+  gap: 12px;
+}
+
+.pack-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.count {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+footer {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  justify-items: start;
+}
+
+.switch {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}

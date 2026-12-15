@@ -7,11 +7,25 @@ import {
   type CompiledSituations,
   type Pack,
   type SiteSetup,
+  type PacksState,
 } from '@angular-openapi-gen/devtools-core';
-import type { PacksState } from '../shared/shell-messages';
 
 const PACKS_KEY = 'oarm_v2_packs';
 const SETUPS_KEY = 'oarm_v2_setups';
+const SETTINGS_KEY = 'oarm_v2_settings';
+
+/** Settings for every site. */
+interface Settings {
+  demo?: boolean;
+}
+
+export async function readSettings(): Promise<Settings> {
+  return ((await chrome.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY] as Settings | undefined) ?? {};
+}
+
+export async function setDemo(enabled: boolean): Promise<void> {
+  await chrome.storage.local.set({ [SETTINGS_KEY]: { ...(await readSettings()), demo: enabled } });
+}
 
 type Packs = Record<string, Pack>;
 type Setups = Record<string, SiteSetup>;
@@ -93,7 +107,7 @@ export async function compileFor(pageUrl: string): Promise<CompiledSituations> {
 /** What a panel shows for the site; `pageUrl` picks the environments (the origin when the page is not known). */
 export async function packsState(origin: string, pageUrl = `${origin}/`): Promise<PacksState> {
   await queue;
-  const { packs, setups } = await read();
+  const [{ packs, setups }, settings] = await Promise.all([read(), readSettings()]);
   const setup = setups[origin] ?? { active: [] };
   const bases: PacksState['bases'] = {};
   for (const pack of Object.values(packs)) bases[pack.id] = resolveBase(pack, pageUrl, setup.bases?.[pack.id]);
@@ -103,5 +117,6 @@ export async function packsState(origin: string, pageUrl = `${origin}/`): Promis
     setup,
     bases,
     problems: compileSituations(packs, setup, pageUrl).problems,
+    demo: settings.demo === true,
   };
 }

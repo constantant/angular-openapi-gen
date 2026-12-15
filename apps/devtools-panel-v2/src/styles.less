@@ -1,0 +1,130 @@
+// The panels follow the browser's light or dark theme. Comfortable density for the side panel.
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1f1f1f;
+  --muted: #5f6368;
+  --line: #dadce0;
+  --surface: #f1f3f4;
+  --hover: #f1f3f4;
+  --accent: #0b57d0;
+  --accent-fg: #ffffff;
+  --focus: #0b57d0;
+  --mocked-bg: #b3261e;
+  --mocked-fg: #ffffff;
+  --error-bg: #fce8e6;
+  --error-fg: #8c1d18;
+  --warning-bg: #fef7e0;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1f1f1f;
+    --fg: #e3e3e3;
+    --muted: #a8abaf;
+    --line: #444746;
+    --surface: #2d2f31;
+    --hover: #2d2f31;
+    --accent: #a8c7fa;
+    --accent-fg: #062e6f;
+    --focus: #a8c7fa;
+    --mocked-bg: #f2b8b5;
+    --mocked-fg: #601410;
+    --error-bg: #601410;
+    --error-fg: #f9dedc;
+    --warning-bg: #3d3420;
+  }
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+}
+
+button,
+.button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+.button {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--hover);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &.primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+
+  &.quiet {
+    border-color: transparent;
+    color: var(--accent);
+    padding-inline: 6px;
+  }
+
+  &.danger {
+    color: var(--error-fg);
+  }
+}
+
+input[type='text'],
+input[type='url'],
+input[type='search'],
+select {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+  flex: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cdk-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -4,8 +4,7 @@
 // runtime: whichever runs first installs it.
 import { installMockInterception, type ConfiguredEndpoint } from '@constantant/openapi-resource-mocks/runtime';
 import { runtimeDomTransport, serveRuntime } from '@angular-openapi-gen/devtools-protocol';
-import { applyEndpoints } from '@angular-openapi-gen/devtools-core';
-import { PAGE_EVENTS } from '../shared/shell-messages';
+import { PAGE_EVENTS, applyEndpoints } from '@angular-openapi-gen/devtools-core';
 import { mountIndicator } from './indicator';
 
 /** How long the app's first requests wait for the extension to say what to mock. */
@@ -24,9 +23,10 @@ if (!globals.__oarmV2Served__) {
   const indicator = mountIndicator(runtime, () => document.dispatchEvent(new CustomEvent(PAGE_EVENTS.allOff)));
   let applied = new Set<string>();
   document.addEventListener(PAGE_EVENTS.apply, (event) => {
-    const detail = (event as CustomEvent<{ endpoints?: unknown; situations?: unknown }>).detail;
+    const detail = (event as CustomEvent<{ endpoints?: unknown; situations?: unknown; demo?: unknown }>).detail;
     if (!detail || !Array.isArray(detail.endpoints) || !Array.isArray(detail.situations)) return;
     applied = applyEndpoints(runtime, applied, detail.endpoints as ConfiguredEndpoint[]);
     indicator.setSituations((detail.situations as Array<{ title?: unknown }>).map((s) => String(s.title)));
+    indicator.setDemo(detail.demo === true);
   });
 }

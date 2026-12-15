@@ -2,7 +2,7 @@
 // (DOM events) and the service worker (a port). What the page sends is checked before it leaves the page; nothing is
 // read or kept here.
 import { clientDomTransport, isClientMessage, isRuntimeMessage } from '@angular-openapi-gen/devtools-protocol';
-import { PAGE_EVENTS, PAGE_PORT, isEnvelope, type PageEnvelope, type PageShellMessage } from '../shared/shell-messages';
+import { PAGE_EVENTS, PAGE_PORT, isEnvelope, type PageEnvelope, type PageShellMessage } from '@angular-openapi-gen/devtools-core';
 
 const globals = window as unknown as { __oarmV2Relay__?: boolean };
 if (!globals.__oarmV2Relay__) {
@@ -29,7 +29,9 @@ if (!globals.__oarmV2Relay__) {
       const message = raw.message as PageShellMessage;
       if (message.type === 'apply') {
         document.dispatchEvent(
-          new CustomEvent(PAGE_EVENTS.apply, { detail: { endpoints: message.endpoints, situations: message.situations } }),
+          new CustomEvent(PAGE_EVENTS.apply, {
+            detail: { endpoints: message.endpoints, situations: message.situations, demo: message.demo },
+          }),
         );
       }
     });

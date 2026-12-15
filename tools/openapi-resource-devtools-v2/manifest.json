@@ -17,7 +17,9 @@
     "service_worker": "sw.js"
   },
   "permissions": [
+    "activeTab",
     "scripting",
+    "sidePanel",
     "storage"
   ],
   "optional_host_permissions": [
