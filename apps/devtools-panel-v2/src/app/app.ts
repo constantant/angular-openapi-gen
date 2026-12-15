@@ -1,10 +1,20 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { DevtoolsPanel } from './devtools/devtools-panel';
+import { PANEL_CONTEXT } from './panel-context';
 import { SidePanel } from './side-panel/side-panel';
 
-/** The v2 panels. Only the side panel so far; the DevTools panel joins it as a second surface. */
+/** The v2 panels: the side panel (`surface=side`) or the DevTools panel (`surface=devtools`). */
 @Component({
   selector: 'app-root',
-  imports: [SidePanel],
-  template: `<app-side-panel />`,
+  imports: [SidePanel, DevtoolsPanel],
+  template: `
+    @if (surface === 'devtools') {
+      <app-devtools-panel />
+    } @else {
+      <app-side-panel />
+    }
+  `,
 })
-export class App {}
+export class App {
+  protected readonly surface = inject(PANEL_CONTEXT).surface;
+}

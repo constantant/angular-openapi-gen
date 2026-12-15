@@ -22,7 +22,6 @@ const entryPoints = {
   inject: join(src, 'page/inject.ts'),
   content: join(src, 'page/content.ts'),
   devtools: join(src, 'devtools/devtools.ts'),
-  panel: join(src, 'panel/panel.ts'),
 };
 if (e2e) entryPoints['loopback-page'] = join(project, 'e2e/fixtures/loopback-page.ts');
 
@@ -49,8 +48,6 @@ if (e2e) {
 }
 writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
 cpSync(join(src, 'devtools/devtools.html'), join(out, 'devtools.html'));
-cpSync(join(src, 'panel/panel.html'), join(out, 'panel.html'));
-cpSync(join(src, 'panel/panel.css'), join(out, 'panel.css'));
 const panels = join(root, 'dist/apps/devtools-panel-v2/browser');
 if (!existsSync(join(panels, 'app.html'))) throw new Error(`Build devtools-panel-v2 first: ${panels} is missing.`);
 cpSync(panels, join(out, 'app'), { recursive: true });

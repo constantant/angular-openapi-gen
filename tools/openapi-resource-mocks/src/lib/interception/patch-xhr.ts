@@ -1,4 +1,4 @@
-import type { Interception, MockResponse, MockRuntime } from './mock-runtime';
+import type { InterceptedRequest, Interception, MockResponse, MockRuntime } from './mock-runtime';
 import { readRequestBody } from './transport-utils';
 
 const text = (body: MockResponse['body']): string => (typeof body === 'string' ? body : '');
@@ -28,6 +28,8 @@ export function patchXhr(target: { XMLHttpRequest: typeof XMLHttpRequest }, runt
 
   class MockedXMLHttpRequest extends Native {
     private _request?: { method: string; url: string };
+    /** What `send()` handed to the runtime: the traffic log knows the request by it. */
+    private _intercepted?: InterceptedRequest;
     private _headers: Record<string, string> = {};
     private _interception?: Interception;
     private _mock?: MockResponse;
@@ -55,14 +57,15 @@ export function patchXhr(target: { XMLHttpRequest: typeof XMLHttpRequest }, runt
     }
 
     override send(body?: Document | XMLHttpRequestBodyInit | null): void {
-      const interception = this._request
-        ? runtime.intercept({
+      this._intercepted = this._request
+        ? {
             ...this._request,
             body: readRequestBody(body),
             headers: { ...this._headers },
             ...(typeof body === 'string' ? { raw: body } : {}),
-          })
+          }
         : undefined;
+      const interception = this._intercepted ? runtime.intercept(this._intercepted) : undefined;
       if (!interception) return this._sendReal(body);
 
       this._interception = interception;
@@ -109,26 +112,31 @@ export function patchXhr(target: { XMLHttpRequest: typeof XMLHttpRequest }, runt
     /** Performs the real request and shows its response to the runtime. */
     private _sendReal(body?: Document | XMLHttpRequestBodyInit | null): void {
       const request = this._request;
+      const intercepted = this._intercepted;
       if (request && runtime.wantsRealResponse(request.method, request.url)) {
-        this.addEventListener(
-          'load',
-          () => {
-            try {
-              const type = this.responseType;
-              if (type !== '' && type !== 'text' && type !== 'json') return;
-              const read = (): string => (type === 'json' ? JSON.stringify(super.response) : super.responseText);
-              void runtime.realResponse({
-                ...request,
-                status: super.status,
-                contentType: super.getResponseHeader('content-type'),
-                text: read,
-              });
-            } catch {
-              // never let bookkeeping break the app's request
-            }
-          },
-          { once: true },
-        );
+        const onLoad = (): void => {
+          try {
+            const type = this.responseType;
+            const textual = type === '' || type === 'text' || type === 'json';
+            const read = (): string => (!textual ? '' : type === 'json' ? JSON.stringify(super.response) : super.responseText);
+            void runtime.realResponse({
+              ...request,
+              status: super.status,
+              contentType: super.getResponseHeader('content-type'),
+              text: read,
+              ...(intercepted ? { request: intercepted } : {}),
+            });
+          } catch {
+            // never let bookkeeping break the app's request
+          }
+        };
+        const onFail = (event: Event): void => {
+          if (!intercepted) return;
+          const error = event.type === 'abort' ? { name: 'AbortError' } : new Error(event.type === 'timeout' ? 'Timed out' : 'Network error');
+          runtime.realFailed(intercepted, error);
+        };
+        this.addEventListener('load', onLoad, { once: true });
+        for (const type of ['error', 'timeout', 'abort']) this.addEventListener(type, onFail, { once: true });
       }
       super.send(body);
     }

@@ -1,0 +1,246 @@
+<div class="toolbar">
+  <label class="visually-hidden" for="traffic-filter">{{
+    S.trafficFilter
+  }}</label>
+  <input
+    id="traffic-filter"
+    type="search"
+    data-testid="traffic-filter"
+    [placeholder]="S.trafficFilter"
+    [value]="filter()"
+    (input)="filter.set($any($event.target).value)"
+  />
+  <label class="visually-hidden" for="traffic-outcome">{{
+    S.trafficShow
+  }}</label>
+  <select
+    id="traffic-outcome"
+    data-testid="traffic-outcome"
+    [value]="outcome()"
+    (change)="setOutcome($any($event.target).value)"
+  >
+    <option value="all">{{ S.showAll }}</option>
+    <option value="mocked">{{ S.outcome.mocked }}</option>
+    <option value="real">{{ S.outcome.real }}</option>
+    <option value="held">{{ S.outcome.held }}</option>
+    <option value="failed">{{ S.showFailed }}</option>
+  </select>
+  <button
+    type="button"
+    class="quiet"
+    data-testid="traffic-clear"
+    (click)="clear()"
+  >
+    {{ S.clear }}
+  </button>
+</div>
+
+<div class="split" [class.with-inspector]="!!selected()">
+  @if (rows().length === 0) {
+    <p class="empty" data-testid="traffic-empty">
+      {{ runtime.traffic().length ? S.trafficNoMatch : S.trafficEmpty }}
+    </p>
+  } @else {
+    <cdk-virtual-scroll-viewport
+      itemSize="26"
+      class="list"
+      data-testid="traffic"
+      role="listbox"
+      [attr.aria-label]="S.traffic"
+    >
+      <div
+        *cdkVirtualFor="let entry of rows(); trackBy: trackId"
+        class="row"
+        role="option"
+        tabindex="0"
+        [attr.aria-selected]="entry.id === selectedId()"
+        [class.selected]="entry.id === selectedId()"
+        [attr.data-traffic-id]="entry.id"
+        [attr.data-outcome]="entry.outcome"
+        (click)="select(entry)"
+        (keydown.enter)="select(entry)"
+      >
+        <span class="badge" [attr.data-outcome]="entry.outcome">{{
+          label(entry.outcome)
+        }}</span>
+        <span class="method">{{ entry.method }}</span>
+        <span class="url" [title]="entry.url">{{ short(entry.url) }}</span>
+        <span class="status">{{ entry.status ?? '' }}</span>
+        <span class="time">{{
+          entry.durationMs !== undefined ? entry.durationMs + ' ms' : ''
+        }}</span>
+      </div>
+    </cdk-virtual-scroll-viewport>
+  }
+
+  @if (selected(); as entry) {
+    <section
+      class="inspector"
+      data-testid="inspector"
+      [attr.data-traffic-id]="entry.id"
+    >
+      <header>
+        <span class="badge" [attr.data-outcome]="entry.outcome">{{
+          label(entry.outcome)
+        }}</span>
+        <code class="url">{{ entry.method }} {{ entry.url }}</code>
+        <button
+          type="button"
+          class="quiet"
+          [attr.aria-label]="S.close"
+          (click)="selectedId.set(undefined)"
+        >
+          ✕
+        </button>
+      </header>
+      <p class="meta">
+        @if (entry.status !== undefined) {
+          <span data-field="status"
+            >{{ S.statusLabel }} {{ entry.status }}</span
+          >
+        }
+        @if (entry.key) {
+          <span data-field="key"
+            >{{ S.ruleLabel }} <code>{{ entry.key }}</code></span
+          >
+        } @else {
+          <span>{{ S.noRule }}</span>
+        }
+        @if (entry.error) {
+          <span class="warning">{{ entry.error }}</span>
+        }
+      </p>
+
+      @if (entry.outcome === 'held') {
+        <form
+          class="held"
+          data-testid="held-editor"
+          (submit)="$event.preventDefault(); answer(entry, 'respond')"
+        >
+          <h3>{{ S.waitingForYou }}</h3>
+          <div class="fields">
+            <label>
+              {{ S.statusLabel }}
+              <input
+                type="number"
+                data-testid="held-status"
+                min="100"
+                max="599"
+                [value]="answerStatus()"
+                (input)="answerStatus.set($any($event.target).valueAsNumber)"
+              />
+            </label>
+            <label>
+              {{ S.delayLabel }}
+              <input
+                type="number"
+                data-testid="held-delay"
+                min="0"
+                step="100"
+                [value]="answerDelay()"
+                (input)="answerDelay.set($any($event.target).valueAsNumber)"
+              />
+            </label>
+          </div>
+          <label class="visually-hidden" for="held-body">{{
+            S.bodyLabel
+          }}</label>
+          <textarea
+            id="held-body"
+            data-testid="held-body"
+            rows="8"
+            spellcheck="false"
+            [value]="answerBody()"
+            (input)="answerBody.set($any($event.target).value)"
+          ></textarea>
+          @if (answerError(); as error) {
+            <p class="warning" role="alert">{{ error }}</p>
+          }
+          <div class="actions">
+            <button type="submit" class="primary" data-action="respond">
+              {{ S.respond }}
+            </button>
+            <button
+              type="button"
+              data-action="fail-held"
+              (click)="answer(entry, 'fail')"
+            >
+              {{ S.fail }}
+            </button>
+            <button
+              type="button"
+              data-action="continue"
+              (click)="answer(entry, 'continue')"
+            >
+              {{ S.continueToServer }}
+            </button>
+            <button
+              type="button"
+              data-action="drop"
+              (click)="answer(entry, 'drop')"
+            >
+              {{ S.drop }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <div class="actions">
+          <button
+            type="button"
+            data-action="mock-this"
+            [title]="S.mockThisHint"
+            (click)="mock(entry, 'like')"
+          >
+            {{ S.mockThis }}
+          </button>
+          <button
+            type="button"
+            data-action="break"
+            [title]="S.breakHint"
+            (click)="mock(entry, 'break')"
+          >
+            {{ S.break }}
+          </button>
+          <button
+            type="button"
+            data-action="fail"
+            [title]="S.failHint"
+            (click)="mock(entry, 'fail')"
+          >
+            {{ S.fail }}
+          </button>
+        </div>
+      }
+
+      <details open>
+        <summary>{{ S.requestLabel }}</summary>
+        @if (entry.request.body !== undefined) {
+          <pre data-field="request-body">{{ json(entry.request.body) }}</pre>
+        }
+        <dl data-field="request-headers">
+          @for (header of entry.request.headers | keyvalue; track header.key) {
+            <dt>{{ header.key }}</dt>
+            <dd>{{ header.value }}</dd>
+          } @empty {
+            <dd class="muted">{{ S.noHeaders }}</dd>
+          }
+        </dl>
+      </details>
+      <details open>
+        <summary>{{ S.responseLabel }}</summary>
+        @if (entry.response; as response) {
+          @if (response.contentType) {
+            <p class="muted">{{ response.contentType }}</p>
+          }
+          @if (response.omitted) {
+            <p class="muted">{{ S.bodyOmitted }}</p>
+          } @else if (response.value !== undefined) {
+            <pre data-field="response-body">{{ json(response.value) }}</pre>
+          }
+        } @else {
+          <p class="muted">{{ S.noResponseYet }}</p>
+        }
+      </details>
+    </section>
+  }
+</div>

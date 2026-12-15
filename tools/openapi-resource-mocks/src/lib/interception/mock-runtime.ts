@@ -3,6 +3,7 @@ import type { MockResourceMeta } from '../mock-resource-meta';
 import type { WindowMockEntry } from '../window-mock-entry';
 import { isJsonContentType, pageHref } from './transport-utils';
 import { compileEndpointRule, isUnderPrefix, type EndpointMatcher, type EndpointRule } from './url-matcher';
+import { MAX_TRAFFIC, isSettled, trafficBody, type TrafficEntry } from './traffic';
 
 /**
  * How a mocked endpoint answers. `value` is sent as the response body (JSON unless it is a string,
@@ -230,8 +231,10 @@ export interface RealResponse {
   url: string;
   status: number;
   contentType: string | null;
-  /** Reads the body as text; only called when the runtime wants it. */
+  /** Reads the body as text; only called when the runtime wants it, and at most once. */
   text(): Promise<string> | string;
+  /** The object the transport handed to {@link MockRuntime.intercept}, so the traffic log finds the request. */
+  request?: InterceptedRequest;
 }
 
 interface UnclaimedResponse {
@@ -312,6 +315,8 @@ export interface RuntimeSnapshot {
   /** The distinct requests seen, or `false` when {@link MockRuntime.observeRequests} was never called. */
   observed: ObservedRequest[] | false;
   unmatched: UnmatchedRequest[];
+  /** The requests recorded, oldest first, or `false` when {@link MockRuntime.recordTraffic} was never called. */
+  traffic: TrafficEntry[] | false;
 }
 
 /**
@@ -331,10 +336,15 @@ export type RuntimeDelta = { seq: number } & (
   | { type: 'state'; id: string; key: string; state: RuleState; held: HeldRequest[] }
   /** Catch mode of a key changed, registered or not. */
   | { type: 'catch-mode'; key: string; enabled: boolean }
-  /** `observing`: {@link MockRuntime.observeRequests} was called, so {@link RuntimeSnapshot.observed} is a list. */
-  | { type: 'settings'; strict: string[] | false; holding: boolean; observing: boolean }
+  /**
+   * `observing`: {@link MockRuntime.observeRequests} was called, so {@link RuntimeSnapshot.observed} is a list;
+   * `recording`: {@link MockRuntime.recordTraffic} was, so {@link RuntimeSnapshot.traffic} is.
+   */
+  | { type: 'settings'; strict: string[] | false; holding: boolean; observing: boolean; recording: boolean }
   | { type: 'observed'; request: ObservedRequest }
   | { type: 'unmatched'; request: UnmatchedRequest }
+  /** A request was recorded, or what happened to it changed: the entry replaces the one with its `id`. */
+  | { type: 'traffic'; entry: TrafficEntry }
 );
 
 /** Distributes `Omit` over a union, so each delta keeps its own fields. */
@@ -350,6 +360,8 @@ interface Pending {
   progress?: (progress: MockProgress) => void;
   /** What the request matched, to pick a case for it whenever a behavior is applied. */
   parts?: RequestParts;
+  /** Its entry in the traffic log, while {@link MockRuntime.recordTraffic} is on. */
+  traffic?: TrafficEntry;
 }
 
 /** What a generated `httpResource` token hands to `globalThis.__oarmTrack__`. */
@@ -470,6 +482,10 @@ export class MockRuntime {
   /** URL prefixes under which nothing may reach the network; see {@link setStrict}. */
   private strictPrefixes: string[] | undefined;
   private readonly unmatched: UnmatchedRequest[] = [];
+  /** Every request, while recording; see {@link recordTraffic}. */
+  private traffic: TrafficEntry[] | undefined;
+  private trafficCount = 0;
+  private readonly trafficOf = new WeakMap<InterceptedRequest, TrafficEntry>();
   private order = 0;
   private reqCount = 0;
   private idCount = 0;
@@ -607,6 +623,7 @@ export class MockRuntime {
       holding: this.held !== undefined,
       observed: this.observed ? this.observedRequests() : false,
       unmatched: this.unmatchedRequests(),
+      traffic: this.traffic ? this.trafficRecords() : false,
     };
   }
 
@@ -679,6 +696,7 @@ export class MockRuntime {
       strict: this.strictPrefixes ? [...this.strictPrefixes] : false,
       holding: this.held !== undefined,
       observing: this.observed !== undefined,
+      recording: this.traffic !== undefined,
     });
   }
 
@@ -710,6 +728,7 @@ export class MockRuntime {
     for (const pending of [...entry.pending]) {
       if (!pending.caught) continue;
       pending.caught = undefined;
+      this.heldChanged(pending);
       this.apply(entry, pending, entry.override ?? this.initialOf(entry));
     }
   }
@@ -819,6 +838,115 @@ export class MockRuntime {
     return [...(this.observed?.values() ?? [])];
   }
 
+  /**
+   * Keeps a log of every request the transports see from now on — matched or not, mocked or real — with what
+   * happened to it, its status and its body (see {@link TrafficEntry}). In page memory only, the last
+   * {@link MAX_TRAFFIC}. Off by default: it reads the body of every real JSON or text response.
+   */
+  recordTraffic(): void {
+    if (this.traffic) return;
+    this.traffic = [];
+    this.settingsChanged();
+  }
+
+  /** The requests recorded since {@link recordTraffic}, oldest first. */
+  trafficRecords(): TrafficEntry[] {
+    return (this.traffic ?? []).map((entry) => ({ ...entry }));
+  }
+
+  /**
+   * Called by the patched transports when a request that went to the real API failed without a response (it could
+   * not be reached, or the app aborted it). Only the traffic log uses it.
+   */
+  realFailed(request: InterceptedRequest, error: unknown): void {
+    const traffic = this.trafficOf.get(request);
+    if (!traffic || isSettled(traffic.outcome)) return;
+    const aborted = (error as { name?: unknown } | null)?.name === 'AbortError';
+    this.settleTraffic(traffic, {
+      outcome: aborted ? 'aborted' : 'network-error',
+      ...(aborted ? {} : { error: error instanceof Error ? error.message : String(error) }),
+    });
+  }
+
+  private startTraffic(request: InterceptedRequest): TrafficEntry | undefined {
+    if (!this.traffic) return undefined;
+    let url = request.url;
+    try {
+      url = new URL(request.url, pageHref()).href;
+    } catch {
+      // kept as given
+    }
+    const entry: TrafficEntry = {
+      id: `t-${++this.trafficCount}`,
+      ts: Date.now(),
+      method: request.method.toUpperCase(),
+      url,
+      outcome: 'pending',
+      request: {
+        headers: { ...(request.headers ?? {}) },
+        ...(request.body !== undefined ? { body: sanitizeArg(request.body) } : {}),
+      },
+    };
+    this.trafficOf.set(request, entry);
+    this.traffic.push(entry);
+    if (this.traffic.length > MAX_TRAFFIC) this.traffic.splice(0, this.traffic.length - MAX_TRAFFIC);
+    this.publish({ type: 'traffic', entry: { ...entry } });
+    return entry;
+  }
+
+  /** Changes a request of the traffic log and tells subscribers. */
+  private updateTraffic(entry: TrafficEntry, change: Partial<TrafficEntry>): void {
+    Object.assign(entry, change);
+    for (const [name, value] of Object.entries(change)) {
+      if (value === undefined) delete (entry as unknown as Record<string, unknown>)[name];
+    }
+    this.publish({ type: 'traffic', entry: { ...entry } });
+  }
+
+  private settleTraffic(entry: TrafficEntry, change: Partial<TrafficEntry>): void {
+    this.updateTraffic(entry, { heldId: undefined, ...change, durationMs: Date.now() - entry.ts });
+  }
+
+  /** Follows a mocked (or held) request of the traffic log to its outcome. */
+  private followTraffic(traffic: TrafficEntry, interception: Interception): Interception {
+    void interception.result.then((result) => {
+      if (isSettled(traffic.outcome)) return;
+      if (result === 'passthrough') {
+        // On to the real API: the transport reports what it answers.
+        if (traffic.outcome !== 'pending') this.updateTraffic(traffic, { outcome: 'pending', heldId: undefined });
+      } else if (result === 'network-error') {
+        this.settleTraffic(traffic, { outcome: 'network-error', error: 'Mocked network error' });
+      } else {
+        const contentType = result.headers['content-type'];
+        const binary = isBinary(result.body);
+        this.settleTraffic(traffic, {
+          outcome: 'mocked',
+          status: result.status,
+          response: {
+            ...(contentType ? { contentType } : {}),
+            ...(binary ? { omitted: true } : result.value !== undefined ? { value: result.value } : {}),
+          },
+        });
+      }
+    });
+    return {
+      result: interception.result,
+      onProgress: (cb) => interception.onProgress(cb),
+      cancel: () => {
+        interception.cancel();
+        if (!isSettled(traffic.outcome)) this.settleTraffic(traffic, { outcome: 'aborted' });
+      },
+    };
+  }
+
+  /** A request of the traffic log is held now (`heldId`), or no longer (`undefined`). */
+  private heldChanged(pending: Pending): void {
+    const traffic = pending.traffic;
+    if (!traffic || isSettled(traffic.outcome)) return;
+    if (pending.caught) this.updateTraffic(traffic, { outcome: 'held', heldId: pending.caught.requestId });
+    else if (traffic.outcome === 'held') this.updateTraffic(traffic, { outcome: 'pending', heldId: undefined });
+  }
+
   private observe(request: InterceptedRequest): void {
     if (!this.observed || this.observed.size >= MAX_OBSERVED) return;
     try {
@@ -840,7 +968,7 @@ export class MockRuntime {
 
   /** Whether a transport should report the real response of this request to {@link realResponse}. */
   wantsRealResponse(method: string, url: string): boolean {
-    return this.observed !== undefined || this.bestMatch(method.toUpperCase(), url) !== undefined;
+    return this.traffic !== undefined || this.observed !== undefined || this.bestMatch(method.toUpperCase(), url) !== undefined;
   }
 
   /**
@@ -851,6 +979,22 @@ export class MockRuntime {
    * for are kept too (bounded), so an endpoint registered afterwards starts with one.
    */
   async realResponse(response: RealResponse): Promise<void> {
+    let read: Promise<string> | undefined;
+    const readText = (): Promise<string> => (read ??= Promise.resolve().then(() => response.text()));
+    const traffic = response.request ? this.trafficOf.get(response.request) : undefined;
+    if (traffic && !isSettled(traffic.outcome)) {
+      const readable = isJsonContentType(response.contentType) || /^text\//i.test(response.contentType ?? '');
+      let body: TrafficEntry['response'] = response.contentType ? { contentType: response.contentType, omitted: true } : {};
+      if (readable) {
+        try {
+          body = trafficBody(await readText(), response.contentType);
+        } catch {
+          // the body could not be read: kept as omitted
+        }
+      }
+      if (!isSettled(traffic.outcome)) this.settleTraffic(traffic, { outcome: 'real', status: response.status, response: body });
+    }
+
     if (!isJsonContentType(response.contentType)) return;
     const method = response.method.toUpperCase();
     const entry = this.bestMatch(method, response.url)?.entry;
@@ -858,7 +1002,7 @@ export class MockRuntime {
     let text: string;
     let value: unknown;
     try {
-      text = await response.text();
+      text = await readText();
       if (text.length > MAX_REAL_BODY) return;
       value = JSON.parse(text);
     } catch {
@@ -933,8 +1077,9 @@ export class MockRuntime {
   /** Called by the patched transports. `undefined` means: not mocked, perform the real request. */
   intercept(request: InterceptedRequest): Interception | undefined {
     this.observe(request);
-    if (this.held) return this.interceptLater(request, this.held);
-    return this.interceptNow(request);
+    const traffic = this.startTraffic(request);
+    const interception = this.held ? this.interceptLater(request, this.held) : this.interceptNow(request);
+    return traffic && interception ? this.followTraffic(traffic, interception) : interception;
   }
 
   private interceptLater(request: InterceptedRequest, held: Array<() => void>): Interception {
@@ -969,6 +1114,8 @@ export class MockRuntime {
     if (!best) return this.refuse(request, 'no-endpoint');
 
     const { entry } = best;
+    const traffic = this.trafficOf.get(request);
+    if (traffic) this.updateTraffic(traffic, { key: entry.key });
     const args: unknown[] = [...best.pathParams];
     if (BODY_METHODS.has(method) && request.body !== undefined) args.push(request.body);
     if (Object.keys(best.query).length > 0) args.push(best.query);
@@ -1002,9 +1149,10 @@ export class MockRuntime {
 
     let settle!: (result: MockResult) => void;
     const result = new Promise<MockResult>((resolve) => (settle = resolve));
-    const pending: Pending = { settle, caught, parts, request: { args, info } };
+    const pending: Pending = { settle, caught, parts, request: { args, info }, ...(traffic ? { traffic } : {}) };
     entry.pending.add(pending);
     entry.state.status = 'loading';
+    if (caught) this.heldChanged(pending);
     // Emitted once the request is held, so the event reports it among the held requests.
     if (caught) this.emit(entry, { type: 'caught', ...caught, ...info });
     else this.stateChanged(entry);
@@ -1046,6 +1194,14 @@ export class MockRuntime {
         : `openapi-resource-mocks (strict): ${entry?.key} has no behavior for ${method} ${request.url}`;
     const response = toResponse({ error: { message }, status: UNMATCHED_STATUS });
     if (entry) this.emit(entry, { type: 'respond', status: response.status, ts: Date.now() });
+    const traffic = this.trafficOf.get(request);
+    if (traffic) {
+      this.settleTraffic(traffic, {
+        outcome: 'refused',
+        status: response.status,
+        response: { contentType: 'application/json', value: { message } },
+      });
+    }
     return { result: Promise.resolve(response), onProgress: () => undefined, cancel: () => undefined };
   }
 
@@ -1069,6 +1225,7 @@ export class MockRuntime {
       for (const pending of entry.pending) {
         if (pending.caught?.requestId !== requestId) continue;
         pending.caught = undefined;
+        this.heldChanged(pending);
         this.apply(entry, pending, behavior);
         // Still waiting (it was answered with `loading` or `timeout`): no longer held, but its state may show it.
         if (entry.pending.has(pending) && !pending.caught) this.stateChanged(entry);
@@ -1116,6 +1273,7 @@ export class MockRuntime {
     } else if ('break' in behavior) {
       if (pending.caught) return;
       pending.caught = this.newCaught(pending.request.args);
+      this.heldChanged(pending);
       this.emit(entry, { type: 'caught', ...pending.caught, ...pending.request.info });
     } else if ('networkError' in behavior) {
       if (behavior.delay) pending.timer = setTimeout(() => this.finish(entry, pending, 'network-error'), behavior.delay);

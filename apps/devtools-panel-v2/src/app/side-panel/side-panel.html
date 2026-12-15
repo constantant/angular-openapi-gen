@@ -1,151 +1,170 @@
-<header>
-  <h1>{{ S.appName }}</h1>
-  @if (store.origin(); as origin) {
-  <span class="site" data-testid="origin">{{ origin }}</span>
-  }
-</header>
-
-@if (store.error(); as error) {
-<p class="error" role="alert" data-testid="error">{{ error }}</p>
-} @switch (store.phase()) { @case ('looking') {
-<p class="muted">{{ S.lookingUp }}</p>
-} @case ('no-access') {
-<section class="empty" data-testid="no-access">
-  <h2>{{ S.noAccessTitle }}</h2>
-  <p>{{ S.noAccessText }}</p>
-</section>
-} @case ('cannot-run') {
-<section class="empty" data-testid="cannot-run">
-  <h2>{{ S.cannotRunTitle }}</h2>
-  <p>{{ S.cannotRunText }}</p>
-</section>
-} @case ('off') {
-<section class="empty" data-testid="site-off">
-  <h2>{{ S.offTitle }}</h2>
-  <p>{{ S.offText(store.origin() ?? '') }}</p>
-  <button
-    type="button"
-    class="primary"
-    data-testid="allow-site"
-    (click)="store.allowSite()"
-  >
-    {{ S.allow }}
-  </button>
-</section>
-} @case ('on') {
-<section
-  class="status"
-  [class.mocking]="activeCount() > 0"
-  data-testid="status"
-  aria-live="polite"
->
-  <span data-testid="mocked"
-    >{{ activeCount() > 0 ? S.mockedNow(activeCount()) : S.nothingMocked
-    }}</span
-  >
-  <button
-    type="button"
-    data-testid="all-off"
-    [title]="S.allOffHint"
-    [disabled]="activeCount() === 0"
-    (click)="allOff()"
-  >
-    {{ S.allOff }}
-  </button>
-</section>
-@if (!store.pageConnected()) {
-<p class="hint" data-testid="reload-hint">{{ S.reloadHint }}</p>
-} @if (store.packs()?.problems; as problems) { @if (problems.length > 0) {
-<section class="problems" data-testid="problems">
-  <h2>{{ S.problems }}</h2>
-  <ul>
-    @for (problem of problems; track problem) {
-    <li>{{ problem }}</li>
+@if (!embedded()) {
+  <header>
+    <h1>{{ S.appName }}</h1>
+    @if (store.origin(); as origin) {
+      <span class="site" data-testid="origin">{{ origin }}</span>
     }
-  </ul>
-</section>
-} } @if (pack(); as pack) {
-<section class="pack" [attr.data-pack]="pack.id">
-  <div class="pack-head">
-    @if (packs().length > 1) {
-    <label for="pack-picker" class="visually-hidden">{{ S.packLabel }}</label>
-    <select
-      id="pack-picker"
-      data-testid="pack-picker"
-      [value]="pack.id"
-      (change)="pick($any($event.target).value)"
-    >
-      @for (p of packs(); track p.id) {
-      <option [value]="p.id" [selected]="p.id === pack.id">{{ p.name }}</option>
-      }
-    </select>
-    } @else {
-    <h2 data-testid="pack-name">{{ pack.name }}</h2>
-    }
-    <span class="count" data-testid="pack-count"
-      >{{ S.onOfTotal(activeInPack().size, pack.situations.length) }}</span
-    >
-  </div>
-  @if (pack.description) {
-  <p class="muted">{{ pack.description }}</p>
-  } @if (activeElsewhere() > 0) {
-  <p class="hint" data-testid="other-packs-on">
-    {{ S.otherPacksOn(activeElsewhere()) }}
-  </p>
-  }
-  <app-api-location
-    [pack]="pack"
-    [resolved]="store.packs()?.bases?.[pack.id]"
-    [manual]="store.packs()?.setup?.bases?.[pack.id]"
-  />
-  <app-situation-list [pack]="pack" [active]="activeInPack()" />
-  <button
-    type="button"
-    class="quiet danger"
-    data-action="remove-pack"
-    (click)="removePack(pack.id)"
-  >
-    {{ S.removePack }}
-  </button>
-</section>
-} @else if (store.packs()) {
-<section class="empty" data-testid="packs-empty">
-  <h2>{{ S.packsEmptyTitle }}</h2>
-  <p>{{ S.packsEmptyText }}</p>
-  <app-add-pack />
-</section>
+  </header>
 }
 
-<footer>
-  @if (pack()) { @if (addingPack()) {
-  <app-add-pack [cancellable]="true" (done)="addingPack.set(false)" />
-  } @else {
-  <button
-    type="button"
-    class="quiet"
-    data-testid="add-pack"
-    (click)="addingPack.set(true)"
-  >
-    {{ S.addPack }}
-  </button>
-  } }
-  <label class="switch" [title]="S.demoHint">
-    <input
-      type="checkbox"
-      role="switch"
-      data-testid="demo"
-      [checked]="store.packs()?.demo ?? false"
-      (change)="store.setDemo($any($event.target).checked)"
-    />
-    {{ S.demo }}
-  </label>
-  <button
-    type="button"
-    class="quiet"
-    data-testid="turn-off"
-    (click)="store.turnOff()"
-  >
-    {{ S.turnOff }}
-  </button>
-</footer>
-} }
+@if (store.error(); as error) {
+  <p class="error" role="alert" data-testid="error">{{ error }}</p>
+}
+@switch (store.phase()) {
+  @case ('looking') {
+    <p class="muted">{{ S.lookingUp }}</p>
+  }
+  @case ('no-access') {
+    <section class="empty" data-testid="no-access">
+      <h2>{{ S.noAccessTitle }}</h2>
+      <p>{{ S.noAccessText }}</p>
+    </section>
+  }
+  @case ('cannot-run') {
+    <section class="empty" data-testid="cannot-run">
+      <h2>{{ S.cannotRunTitle }}</h2>
+      <p>{{ S.cannotRunText }}</p>
+    </section>
+  }
+  @case ('off') {
+    <section class="empty" data-testid="site-off">
+      <h2>{{ S.offTitle }}</h2>
+      <p>{{ S.offText(store.origin() ?? '') }}</p>
+      <button
+        type="button"
+        class="primary"
+        data-testid="allow-site"
+        (click)="store.allowSite()"
+      >
+        {{ S.allow }}
+      </button>
+    </section>
+  }
+  @case ('on') {
+    <section
+      class="status"
+      [class.mocking]="activeCount() > 0"
+      data-testid="status"
+      aria-live="polite"
+    >
+      <span data-testid="mocked">{{
+        activeCount() > 0 ? S.mockedNow(activeCount()) : S.nothingMocked
+      }}</span>
+      <button
+        type="button"
+        data-testid="all-off"
+        [title]="S.allOffHint"
+        [disabled]="activeCount() === 0"
+        (click)="allOff()"
+      >
+        {{ S.allOff }}
+      </button>
+    </section>
+    @if (!store.pageConnected()) {
+      <p class="hint" data-testid="reload-hint">{{ S.reloadHint }}</p>
+    }
+    @if (store.packs()?.problems; as problems) {
+      @if (problems.length > 0) {
+        <section class="problems" data-testid="problems">
+          <h2>{{ S.problems }}</h2>
+          <ul>
+            @for (problem of problems; track problem) {
+              <li>{{ problem }}</li>
+            }
+          </ul>
+        </section>
+      }
+    }
+    @if (pack(); as pack) {
+      <section class="pack" [attr.data-pack]="pack.id">
+        <div class="pack-head">
+          @if (packs().length > 1) {
+            <label for="pack-picker" class="visually-hidden">{{
+              S.packLabel
+            }}</label>
+            <select
+              id="pack-picker"
+              data-testid="pack-picker"
+              [value]="pack.id"
+              (change)="pick($any($event.target).value)"
+            >
+              @for (p of packs(); track p.id) {
+                <option [value]="p.id" [selected]="p.id === pack.id">
+                  {{ p.name }}
+                </option>
+              }
+            </select>
+          } @else {
+            <h2 data-testid="pack-name">{{ pack.name }}</h2>
+          }
+          <span class="count" data-testid="pack-count">{{
+            S.onOfTotal(activeInPack().size, pack.situations.length)
+          }}</span>
+        </div>
+        @if (pack.description) {
+          <p class="muted">{{ pack.description }}</p>
+        }
+        @if (activeElsewhere() > 0) {
+          <p class="hint" data-testid="other-packs-on">
+            {{ S.otherPacksOn(activeElsewhere()) }}
+          </p>
+        }
+        <app-api-location
+          [pack]="pack"
+          [resolved]="store.packs()?.bases?.[pack.id]"
+          [manual]="store.packs()?.setup?.bases?.[pack.id]"
+        />
+        <app-situation-list [pack]="pack" [active]="activeInPack()" />
+        <button
+          type="button"
+          class="quiet danger"
+          data-action="remove-pack"
+          (click)="removePack(pack.id)"
+        >
+          {{ S.removePack }}
+        </button>
+      </section>
+    } @else if (store.packs()) {
+      <section class="empty" data-testid="packs-empty">
+        <h2>{{ S.packsEmptyTitle }}</h2>
+        <p>{{ S.packsEmptyText }}</p>
+        <app-add-pack />
+      </section>
+    }
+
+    <footer>
+      @if (pack()) {
+        @if (addingPack()) {
+          <app-add-pack [cancellable]="true" (done)="addingPack.set(false)" />
+        } @else {
+          <button
+            type="button"
+            class="quiet"
+            data-testid="add-pack"
+            (click)="addingPack.set(true)"
+          >
+            {{ S.addPack }}
+          </button>
+        }
+      }
+      <label class="switch" [title]="S.demoHint">
+        <input
+          type="checkbox"
+          role="switch"
+          data-testid="demo"
+          [checked]="store.packs()?.demo ?? false"
+          (change)="store.setDemo($any($event.target).checked)"
+        />
+        {{ S.demo }}
+      </label>
+      <button
+        type="button"
+        class="quiet"
+        data-testid="turn-off"
+        (click)="store.turnOff()"
+      >
+        {{ S.turnOff }}
+      </button>
+    </footer>
+  }
+}
