@@ -1,4 +1,4 @@
-import { sitePattern, type SiteState } from '../shared/shell-messages';
+import { sitePattern, type SiteState } from '@angular-openapi-gen/devtools-core';
 
 /** The IDs of the two document-start scripts registered for a site pattern. */
 function scriptIds(pattern: string): { inject: string; content: string } {

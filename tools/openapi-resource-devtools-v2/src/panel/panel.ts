@@ -1,13 +1,18 @@
-// A minimal panel over the protocol: enough to switch a site on, turn situations from a pack on and off, see the
-// runtime and drive it. It is the test bed of the extension shell; the v2 panels replace it. Modes:
+// A minimal panel over the protocol: enough to switch a site on, see the runtime and drive it. It is the test bed
+// of the extension shell; packs and situations are in the side panel (apps/devtools-panel-v2), and the DevTools
+// surface of that app replaces this page. Modes:
 //   inside DevTools               → follows the inspected tab
 //   panel.html?tabId=N[&origin=…] → follows tab N from a normal tab (the e2e tests use this)
 //   panel.html?loopback=NAME      → no extension: a BroadcastChannel to a page of the same origin
 import type { MockBehavior, RuleSnapshot, RuntimeSnapshot } from '@constantant/openapi-resource-mocks/runtime';
 import type { RuntimeCommand } from '@angular-openapi-gen/devtools-protocol';
-import { packOperations, suggestBaseUrls, type Pack, type Situation } from '@angular-openapi-gen/devtools-core';
-import { sitePattern, type PacksState, type SiteState } from '../shared/shell-messages';
-import { extensionConnection, loopbackConnection, type PanelConnection } from './connection';
+import {
+  extensionConnection,
+  loopbackConnection,
+  sitePattern,
+  type PanelConnection,
+  type SiteState,
+} from '@angular-openapi-gen/devtools-core';
 
 const params = new URLSearchParams(location.search);
 const loopback = params.get('loopback');
@@ -21,7 +26,6 @@ let site: SiteState | undefined;
 let origin: string | undefined;
 let pageAttached = loopback !== null;
 let lastError = '';
-let packs: PacksState | undefined;
 
 // ── Elements ────────────────────────────────────────────────────────────────────────────────────────────────────
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -33,13 +37,6 @@ const rulesEl = $('rules');
 const observedEl = $('observed');
 const snapshotEl = $('snapshot');
 const valueInput = $<HTMLTextAreaElement>('value');
-const packsSection = $('packs-section');
-const packsEl = $('packs');
-const packsEmpty = $('packs-empty');
-const problemsEl = $('problems');
-const packUrl = $<HTMLInputElement>('pack-url');
-const packFile = $<HTMLInputElement>('pack-file');
-const situationFilter = $<HTMLInputElement>('situation-filter');
 
 function element(tag: string, attrs: Record<string, string> = {}, ...children: Array<Node | string>): HTMLElement {
   const el = document.createElement(tag);
@@ -152,146 +149,6 @@ function renderObserved(snapshot: RuntimeSnapshot): void {
   }
 }
 
-// ── Packs and situations ────────────────────────────────────────────────────────────────────────────────────────
-function renderSituation(pack: Pack, situation: Situation, on: boolean): HTMLElement {
-  const box = element('input', { type: 'checkbox', 'data-situation': situation.id }) as HTMLInputElement;
-  box.checked = on;
-  box.addEventListener('change', () => {
-    if (!origin || !shell) return;
-    shell.request({ type: 'set-situation', origin, packId: pack.id, situationId: situation.id, enabled: box.checked });
-  });
-  return element(
-    'label',
-    { class: 'situation', title: situation.description ?? '' },
-    box,
-    element('span', {}, situation.title),
-    situation.description ? element('small', {}, situation.description) : '',
-  );
-}
-
-function renderPack(pack: Pack, state: PacksState): HTMLElement {
-  const active = new Set(state.setup.active.filter((a) => a.packId === pack.id).map((a) => a.situationId));
-  const resolved = state.bases[pack.id];
-  const manual = state.setup.bases?.[pack.id];
-
-  const baseInput = element('input', {
-    type: 'text',
-    'data-testid': 'base',
-    placeholder: resolved?.base ?? 'Where is this API on the site? e.g. https://api.example.com/v1',
-  }) as HTMLInputElement;
-  baseInput.value = manual ?? '';
-  const saveBase = (base: string): void => {
-    if (origin && shell) shell.request({ type: 'set-base', origin, packId: pack.id, base });
-  };
-  const source = manual ? 'set by hand' : resolved ? `from "${resolved.environment}"` : 'not known for this site';
-
-  const filter = situationFilter.value.trim().toLowerCase();
-  const groups = new Map<string, Situation[]>();
-  for (const situation of pack.situations) {
-    if (filter && !`${situation.title} ${situation.group ?? ''}`.toLowerCase().includes(filter)) continue;
-    const group = situation.group ?? 'Other';
-    groups.set(group, [...(groups.get(group) ?? []), situation]);
-  }
-
-  return element(
-    'article',
-    { 'data-pack': pack.id },
-    element(
-      'header',
-      {},
-      element('strong', {}, pack.name),
-      element('span', { class: 'pill' }, `${active.size} of ${pack.situations.length} on`),
-      button('Remove', 'remove-pack', () => origin && shell?.request({ type: 'remove-pack', origin, packId: pack.id })),
-    ),
-    pack.description ? element('p', {}, pack.description) : '',
-    element(
-      'div',
-      { class: 'base' },
-      element('span', {}, 'API at'),
-      baseInput,
-      button('Save', 'set-base', () => saveBase(baseInput.value)),
-      element('small', { 'data-field': 'base-source' }, `${resolved?.base ?? ''} (${source})`),
-      element('span', { class: 'suggestions', 'data-suggestions': pack.id }),
-    ),
-    ...[...groups].map(([group, situations]) => {
-      const on = situations.filter((s) => active.has(s.id)).length;
-      const details = element(
-        'details',
-        { 'data-group': group },
-        element('summary', {}, `${group}${on ? ` (${on} on)` : ''}`),
-        ...situations.map((situation) => renderSituation(pack, situation, active.has(situation.id))),
-      ) as HTMLDetailsElement;
-      details.open = on > 0 || filter !== '' || groups.size === 1;
-      return details;
-    }),
-  );
-}
-
-function renderPacks(): void {
-  packsSection.hidden = !shell || !origin || !sitePattern(origin);
-  const state = packs;
-  packsEmpty.hidden = !!state && state.packs.length > 0;
-  problemsEl.replaceChildren(...(state?.problems ?? []).map((problem) => element('li', {}, problem)));
-  packsEl.replaceChildren(...(state?.packs ?? []).map((pack) => renderPack(pack, state as PacksState)));
-  renderSuggestions(client.snapshot());
-}
-
-/** Base URLs the page's own requests point to, for packs whose API location the site does not know yet. */
-function renderSuggestions(snapshot: RuntimeSnapshot | undefined): void {
-  for (const pack of packs?.packs ?? []) {
-    const holder = packsEl.querySelector<HTMLElement>(`[data-suggestions="${CSS.escape(pack.id)}"]`);
-    if (!holder) continue;
-    const current = packs?.bases[pack.id]?.base;
-    const suggestions = suggestBaseUrls(packOperations(pack), snapshot?.observed || []).filter((s) => s.baseUrl !== current);
-    const key = suggestions.map((s) => s.baseUrl).join(' ');
-    if (holder.dataset['key'] === key) continue;
-    holder.dataset['key'] = key;
-    holder.replaceChildren(
-      ...suggestions.map((s) =>
-        button(`Use ${s.baseUrl} (${s.operations} seen)`, 'use-base', () => {
-          if (origin && shell) shell.request({ type: 'set-base', origin, packId: pack.id, base: s.baseUrl });
-        }),
-      ),
-    );
-  }
-}
-
-async function loadPack(read: () => Promise<string>, from: string): Promise<void> {
-  if (!origin || !shell) return;
-  try {
-    const text = await read();
-    let pack: unknown;
-    try {
-      pack = JSON.parse(text);
-    } catch {
-      throw new Error(`${from} is not a JSON file.`);
-    }
-    shell.request({ type: 'add-pack', origin, pack });
-    showError('');
-  } catch (error) {
-    showError(error);
-  }
-}
-
-$('pack-load').addEventListener('click', () => {
-  const url = packUrl.value.trim();
-  if (!url) return;
-  void loadPack(async () => {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`Could not load ${url}: ${response.status}`);
-    return response.text();
-  }, url);
-});
-packFile.addEventListener('change', () => {
-  const file = packFile.files?.[0];
-  if (file) void loadPack(() => file.text(), file.name);
-  packFile.value = '';
-});
-situationFilter.addEventListener('input', renderPacks);
-$('all-off').addEventListener('click', () => {
-  if (origin && shell) shell.request({ type: 'all-off', origin });
-});
-
 function render(): void {
   const snapshot = client.snapshot();
   statusEl.textContent = `runtime: ${client.status()}${pageAttached ? '' : ' (no page connected)'}`;
@@ -314,7 +171,6 @@ function render(): void {
   rulesEl.replaceChildren(...(snapshot?.rules ?? []).map(renderRule));
   if (snapshot) renderObserved(snapshot);
   snapshotEl.textContent = snapshot ? JSON.stringify(snapshot, null, 2) : '';
-  renderSuggestions(snapshot);
 }
 
 client.subscribe(render);
@@ -340,10 +196,6 @@ shell?.onNotice((notice) => {
   else if (notice.type === 'page-attached') pageAttached = true;
   else if (notice.type === 'page-detached') pageAttached = false;
   else if (notice.type === 'error') lastError = notice.message;
-  else if (notice.type === 'packs') {
-    packs = notice.packs;
-    renderPacks();
-  }
   render();
 });
 
@@ -352,11 +204,7 @@ function refreshSite(): void {
   if (!shell) return;
   const ask = (found: string | undefined): void => {
     origin = found;
-    if (origin && sitePattern(origin)) {
-      shell.request({ type: 'get-site', origin });
-      shell.request({ type: 'get-packs', origin });
-    }
-    renderPacks();
+    if (origin && sitePattern(origin)) shell.request({ type: 'get-site', origin });
     render();
   };
   if (inDevTools) {
@@ -371,5 +219,4 @@ function refreshSite(): void {
 
 if (inDevTools) chrome.devtools.network.onNavigated.addListener(refreshSite);
 refreshSite();
-renderPacks();
 render();

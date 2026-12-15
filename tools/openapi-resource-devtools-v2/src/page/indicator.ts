@@ -27,6 +27,8 @@ button:hover, button:focus-visible { background: rgb(255 255 255 / 35%); }
 button:focus-visible { outline: 2px solid #fff; }
 .pill.collapsed { padding: 6px; cursor: pointer; }
 .pill.collapsed > :not(.dot) { display: none; }
+.pill.demo.collapsed { padding: 4px; opacity: 0.6; box-shadow: none; }
+.pill.demo.collapsed .dot { width: 6px; height: 6px; }
 [hidden] { display: none !important; }
 `;
 
@@ -34,7 +36,13 @@ button:focus-visible { outline: 2px solid #fff; }
  * The "Mocked" pill on the page: what is mocked in plain words, and one click to turn it all off. It sits in a
  * shadow root so the page's styles do not reach it, and it is only there while something is mocked.
  */
-export function mountIndicator(runtime: MockRuntime, onAllOff: () => void): { setSituations(titles: readonly string[]): void } {
+export interface Indicator {
+  setSituations(titles: readonly string[]): void;
+  /** Demo mode: a small dot until it is clicked, for presentations. */
+  setDemo(demo: boolean): void;
+}
+
+export function mountIndicator(runtime: MockRuntime, onAllOff: () => void): Indicator {
   const host = document.createElement('oarm-mocked-indicator');
   host.hidden = true;
   const root = host.attachShadow({ mode: OARM_SHADOW_MODE });
@@ -60,6 +68,7 @@ export function mountIndicator(runtime: MockRuntime, onAllOff: () => void): { se
 
   let situations: readonly string[] = [];
   let scheduled = false;
+  let demo = false;
 
   const render = (): void => {
     scheduled = false;
@@ -67,6 +76,8 @@ export function mountIndicator(runtime: MockRuntime, onAllOff: () => void): { se
     host.hidden = text === undefined;
     label.textContent = text ?? '';
     pill.title = situations.length > 0 ? situations.join('\n') : '';
+    // Collapsed, the pill still says what it is to screen readers and on hover.
+    pill.setAttribute('aria-label', text ?? '');
   };
   const schedule = (): void => {
     if (scheduled) return;
@@ -108,6 +119,12 @@ export function mountIndicator(runtime: MockRuntime, onAllOff: () => void): { se
     setSituations(titles) {
       situations = [...titles];
       schedule();
+    },
+    setDemo(on) {
+      if (on === demo) return;
+      demo = on;
+      pill.classList.toggle('demo', on);
+      pill.classList.toggle('collapsed', on);
     },
   };
 }

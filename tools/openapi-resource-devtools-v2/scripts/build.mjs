@@ -1,9 +1,10 @@
-// Builds the v2 extension into dist/tools/openapi-resource-devtools-v2.
+// Builds the v2 extension into dist/tools/openapi-resource-devtools-v2. The panels' Angular app
+// (devtools-panel-v2, built first by Nx) is copied into app/.
 //   --e2e  builds the test variant into dist/tools/openapi-resource-devtools-v2-e2e: the manifest grants
 //          localhost and 127.0.0.1 up front (Playwright cannot click the browser's permission prompt), and the
 //          loopback fixture page is bundled beside the panel.
 import { build } from 'esbuild';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -50,6 +51,9 @@ writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2));
 cpSync(join(src, 'devtools/devtools.html'), join(out, 'devtools.html'));
 cpSync(join(src, 'panel/panel.html'), join(out, 'panel.html'));
 cpSync(join(src, 'panel/panel.css'), join(out, 'panel.css'));
+const panels = join(root, 'dist/apps/devtools-panel-v2/browser');
+if (!existsSync(join(panels, 'app.html'))) throw new Error(`Build devtools-panel-v2 first: ${panels} is missing.`);
+cpSync(panels, join(out, 'app'), { recursive: true });
 // The icons are the v1 extension's until v2 has its own.
 cpSync(join(root, 'tools/openapi-resource-devtools/icons'), join(out, 'icons'), { recursive: true });
 if (e2e) cpSync(join(project, 'e2e/fixtures/loopback.html'), join(out, 'loopback.html'));

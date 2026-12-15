@@ -1,5 +1,6 @@
 import type { ClientMessage, RuntimeMessage } from '@angular-openapi-gen/devtools-protocol';
-import type { CompiledSituations, Pack, ResolvedBase, SiteSetup } from '@angular-openapi-gen/devtools-core';
+import type { CompiledSituations, ResolvedBase, SiteSetup } from './compile';
+import type { Pack } from './pack';
 import type { ConfiguredEndpoint } from '@constantant/openapi-resource-mocks/runtime';
 
 /**
@@ -25,7 +26,9 @@ export type PanelRequest =
   /** Where a pack's API is on the site, set by hand; `''` goes back to the pack's environments. */
   | { type: 'set-base'; origin: string; packId: string; base: string }
   /** Every situation of the site off. */
-  | { type: 'all-off'; origin: string };
+  | { type: 'all-off'; origin: string }
+  /** Demo mode, for every site: the page indicator shrinks to a dot (the toolbar count stays). */
+  | { type: 'set-demo'; origin: string; enabled: boolean };
 
 /** From the service worker to a panel. */
 export type PanelNotice =
@@ -44,12 +47,20 @@ export interface PacksState {
   /** Where each pack's API is for the site, by pack id; absent when it is not known. */
   bases: Record<string, ResolvedBase | undefined>;
   problems: string[];
+  /** Demo mode is on (see `set-demo`). */
+  demo: boolean;
 }
 
 /** From the service worker to a page (through its content script), and back. */
 export type PageShellMessage =
   /** What the page's runtime should mock now: on connect, and whenever the site's situations change. */
-  | { type: 'apply'; endpoints: ConfiguredEndpoint[]; situations: CompiledSituations['situations'] }
+  | {
+      type: 'apply';
+      endpoints: ConfiguredEndpoint[];
+      situations: CompiledSituations['situations'];
+      /** Demo mode: the indicator is a dot. */
+      demo: boolean;
+    }
   /** "All off" on the page's indicator. */
   | { type: 'all-off' };
 

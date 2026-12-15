@@ -26,6 +26,8 @@ apps/
   api-explorer/               # Angular 22 standalone app, zoneless, OnPush default
   devtools-panel/             # Angular 22 panel app — bundled inside the Chrome Extension
   devtools-panel-e2e/         # Playwright E2E tests for devtools-panel (port 4202)
+  devtools-panel-v2/          # Angular 22 panels of the v2 extension (copied into it as app/): the side panel so far
+                              # (site, packs, situations, API address, All off, demo mode); CDK, no Material
 
 libs/
   github-data-access/         # generated — github/rest-api-description
@@ -63,10 +65,12 @@ tools/
                               # applyDelta, transports, guards. See docs/design/devtools-v2.md
 
   devtools-core/              # internal, not published: framework-free v2 extension logic — pack format and
-                              # validation (parsePack), environments, compileSituations, applyEndpoints
+                              # validation (parsePack), environments, compileSituations, applyEndpoints, the shell
+                              # messages and the panels' port connection
 
   openapi-resource-devtools-v2/ # v2 extension (preview, not released): optional host permissions, relay-only SW,
-                              # packs and situations per site, page indicator + badge, minimal protocol panel;
+                              # packs and situations per site, page indicator + badge, side panel (toolbar icon,
+                              # apps/devtools-panel-v2), minimal protocol panel in DevTools;
                               # e2e loads it in Chromium (also api-explorer-e2e:e2e-extension-v2). See its README
 
   openapi-resource-devtools/  # Chrome Extension shell (manifest, content script, service worker,

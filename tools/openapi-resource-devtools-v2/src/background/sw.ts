@@ -10,8 +10,8 @@ import {
   type PanelNotice,
   type PanelRequest,
   type ShellMessage,
-} from '../shared/shell-messages';
-import { addPack, allOff, compileFor, packsState, removePack, setBase, setSituation } from './packs';
+} from '@angular-openapi-gen/devtools-core';
+import { addPack, allOff, compileFor, packsState, readSettings, removePack, setBase, setDemo, setSituation } from './packs';
 import { disableSite, enableSite, siteState } from './sites';
 
 interface Page {
@@ -39,6 +39,7 @@ const REQUEST_FIELDS: Record<PanelRequest['type'], Record<string, 'string' | 'bo
   'set-situation': { origin: 'string', packId: 'string', situationId: 'string', enabled: 'boolean' },
   'set-base': { origin: 'string', packId: 'string', base: 'string' },
   'all-off': { origin: 'string' },
+  'set-demo': { origin: 'string', enabled: 'boolean' },
 };
 
 function isPanelRequest(message: unknown): message is PanelRequest {
@@ -53,8 +54,13 @@ function isPanelRequest(message: unknown): message is PanelRequest {
 async function applyTo(tabId: number): Promise<void> {
   const page = pages.get(tabId);
   if (!page) return;
-  const compiled = await compileFor(page.url);
-  const message: PageShellMessage = { type: 'apply', endpoints: compiled.endpoints, situations: compiled.situations };
+  const [compiled, settings] = await Promise.all([compileFor(page.url), readSettings()]);
+  const message: PageShellMessage = {
+    type: 'apply',
+    endpoints: compiled.endpoints,
+    situations: compiled.situations,
+    demo: settings.demo === true,
+  };
   try {
     page.port.postMessage({ kind: 'shell', message });
   } catch {
@@ -108,6 +114,10 @@ async function handle(request: PanelRequest, tabId: number, port: chrome.runtime
     case 'all-off':
       await allOff(request.origin);
       await refresh(request.origin);
+      break;
+    case 'set-demo':
+      await setDemo(request.enabled);
+      await refresh();
       break;
   }
   panelOrigins.set(port, request.origin);
@@ -187,3 +197,16 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 });
 
 void chrome.action.setBadgeBackgroundColor({ color: '#b3261e' }).catch(() => undefined);
+
+/** The side panel, for the tab it follows. */
+const sidePanelPath = (tabId: number): string => `app/app.html?surface=side&tabId=${tabId}`;
+
+// The toolbar icon opens the side panel for that tab only: it follows the tab and hides while another tab is in
+// front. The click also grants activeTab, which lets the panel read the tab's address before the site is allowed
+// (activeTab shows no install warning, unlike the tabs permission).
+chrome.action.onClicked.addListener((tab) => {
+  if (tab.id === undefined) return;
+  // Both calls inside the click: open() needs the gesture, so setOptions() is not awaited first.
+  void chrome.sidePanel.setOptions({ tabId: tab.id, path: sidePanelPath(tab.id), enabled: true });
+  void chrome.sidePanel.open({ tabId: tab.id }).catch(() => undefined);
+});

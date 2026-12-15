@@ -1,0 +1,113 @@
+import { Component, inject, input, output, signal } from '@angular/core';
+import { SITE_STORE } from '../site-store';
+import { S } from '../strings';
+
+/** Loads a pack from a link or a file and hands it to the service worker, which checks it. */
+@Component({
+  selector: 'app-add-pack',
+  template: `
+    <form class="row" (submit)="$event.preventDefault(); loadUrl()">
+      <label class="visually-hidden" for="pack-url">{{ S.packUrl }}</label>
+      <input
+        id="pack-url"
+        type="url"
+        data-testid="pack-url"
+        [placeholder]="S.packUrlPlaceholder"
+        [value]="url()"
+        (input)="url.set($any($event.target).value)"
+      />
+      <button
+        type="submit"
+        data-testid="pack-load"
+        [disabled]="!url().trim() || loading()"
+      >
+        {{ S.load }}
+      </button>
+    </form>
+    <div class="row">
+      <label class="button">
+        {{ S.chooseFile }}
+        <input
+          type="file"
+          accept=".json,application/json"
+          data-testid="pack-file"
+          (change)="loadFile($event)"
+        />
+      </label>
+      @if (cancellable()) {
+        <button type="button" class="quiet" (click)="done.emit()">
+          {{ S.cancel }}
+        </button>
+      }
+    </div>
+  `,
+  styles: `
+    :host {
+      display: grid;
+      gap: 8px;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    input[type='url'] {
+      flex: 1;
+      min-width: 0;
+    }
+    input[type='file'] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+    label.button:focus-within {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+  `,
+})
+export class AddPack {
+  protected readonly S = S;
+  private readonly store = inject(SITE_STORE);
+  readonly cancellable = input(false);
+  /** A pack was handed over, or the user cancelled. */
+  readonly done = output<void>();
+  protected readonly url = signal('');
+  protected readonly loading = signal(false);
+
+  protected async loadUrl(): Promise<void> {
+    const url = this.url().trim();
+    if (!url) return;
+    this.loading.set(true);
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(S.loadFailed(url, response.status));
+      if (this.hand(await response.text(), url)) this.url.set('');
+    } catch (error) {
+      this.store.showError(error);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  protected async loadFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) this.hand(await file.text(), file.name);
+  }
+
+  private hand(text: string, from: string): boolean {
+    let pack: unknown;
+    try {
+      pack = JSON.parse(text);
+    } catch {
+      this.store.showError(S.notJson(from));
+      return false;
+    }
+    this.store.addPack(pack);
+    this.done.emit();
+    return true;
+  }
+}

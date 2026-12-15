@@ -19,7 +19,15 @@
       },
       "metadata": {
         "description": "Builds the unpacked v2 extension (load it from dist/tools/openapi-resource-devtools-v2)."
-      }
+      },
+      "dependsOn": [
+        {
+          "projects": [
+            "devtools-panel-v2"
+          ],
+          "target": "build"
+        }
+      ]
     },
     "build-e2e": {
       "executor": "nx:run-commands",
@@ -32,7 +40,15 @@
       },
       "metadata": {
         "description": "Builds the test variant: localhost pre-granted, loopback fixture page included."
-      }
+      },
+      "dependsOn": [
+        {
+          "projects": [
+            "devtools-panel-v2"
+          ],
+          "target": "build"
+        }
+      ]
     },
     "typecheck": {
       "executor": "nx:run-commands",
