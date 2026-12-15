@@ -207,7 +207,7 @@ export function compileSituations(packs: Readonly<Record<string, Pack>>, site: S
 export const PREVIEW_ID = 'preview';
 
 /** The preview as a one-rule situation: the pack's own match for the key, with the action picked. */
-function previewSituation(packs: Readonly<Record<string, Pack>>, preview: Preview): Situation | undefined {
+export function previewSituation(packs: Readonly<Record<string, Pack>>, preview: Preview): Situation | undefined {
   const rule = packs[preview.packId]?.situations.flatMap((s) => s.rules).find((r) => r.key === preview.key && !r.match.path && !r.match.query);
   if (!rule) return undefined;
   return {

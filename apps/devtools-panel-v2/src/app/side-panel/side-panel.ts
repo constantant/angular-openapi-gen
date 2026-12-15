@@ -12,6 +12,8 @@ import { S } from '../strings';
 import { AddPack } from './add-pack';
 import { ApiLocation } from './api-location';
 import { ChaosControl } from './chaos-control';
+import { OpenReplay } from './open-replay';
+import { Report } from './report';
 import { SituationList } from './situation-list';
 import { StateGallery } from './state-gallery';
 
@@ -23,7 +25,15 @@ const PICKED_KEY = 'oarm-v2:picked-pack:';
  */
 @Component({
   selector: 'app-side-panel',
-  imports: [AddPack, ApiLocation, SituationList, StateGallery, ChaosControl],
+  imports: [
+    AddPack,
+    ApiLocation,
+    SituationList,
+    StateGallery,
+    ChaosControl,
+    Report,
+    OpenReplay,
+  ],
   templateUrl: './side-panel.html',
   styleUrl: './side-panel.less',
 })
@@ -85,7 +95,8 @@ export class SidePanel {
     });
   }
 
-  protected pick(packId: string): void {
+  /** Public for the template's `(openedPack)`: shows a pack, and remembers it for the site. */
+  pick(packId: string): void {
     this.picked.set(packId);
     const origin = this.store.origin();
     if (origin) localStorage.setItem(PICKED_KEY + origin, packId);

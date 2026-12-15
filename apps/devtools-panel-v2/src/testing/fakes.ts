@@ -1,6 +1,7 @@
 import type { Provider } from '@angular/core';
 import type {
   Pack,
+  PageError,
   PacksState,
   PanelConnection,
   PanelNotice,
@@ -38,6 +39,11 @@ export interface FakeShell {
   setSnapshot(snapshot: RuntimeSnapshot | undefined): void;
   /** Commands the panel ran in the page. */
   commands: RuntimeCommand[];
+  tabTitle: string | undefined;
+  pageErrors: PageError[];
+  screenshot: string | undefined;
+  /** Where the panel sent the tab. */
+  navigations: string[];
 }
 
 /** `tabUrl: null`: the extension may not see the tab's address. */
@@ -85,6 +91,10 @@ export function fakeShell(
     },
     commands: [],
     providers: [],
+    tabTitle: 'Shop',
+    pageErrors: [],
+    screenshot: undefined,
+    navigations: [],
   };
   const connection: PanelConnection = {
     client,
@@ -99,6 +109,13 @@ export function fakeShell(
     requestHost: (pattern) => {
       fake.hostRequests.push(pattern);
       return Promise.resolve(fake.grant);
+    },
+    tabTitle: () => Promise.resolve(fake.tabTitle),
+    pageErrors: () => Promise.resolve(fake.pageErrors),
+    captureTab: () => Promise.resolve(fake.screenshot),
+    navigate: (_tabId, url) => {
+      fake.navigations.push(url);
+      return Promise.resolve();
     },
   };
   fake.providers = [

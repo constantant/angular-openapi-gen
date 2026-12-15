@@ -9,6 +9,16 @@ export type { EdgeCase } from './lib/edge-cases';
 export { findOperation, suggestBaseUrls } from './lib/base-url-suggestions';
 export type { BaseUrlSuggestion } from './lib/base-url-suggestions';
 export { applyEndpoints } from './lib/apply';
+export { REDACTED, Redactor, SENSITIVE_HEADERS, SENSITIVE_NAMES, redactTraffic, summarizeRedactions } from './lib/redact';
+export type { Redaction, RedactOptions } from './lib/redact';
+export { RECORDED_ID, REPLAY_FORMAT, REPLAY_PACK_ID, ReplayError, buildReplay, parseReplay, replayMarkdown, replayPageUrl, replayToPack } from './lib/replay';
+export type { PageError, Replay, ReplayInput } from './lib/replay';
+export { harToReplay, toHar } from './lib/har';
+export type { Har, HarEntry } from './lib/har';
+export { CurlError, parseCurl } from './lib/curl';
+export type { CurlRequest } from './lib/curl';
+export { endpointsFromRules, playwrightPlan, toPack, toPlaywrightSpec, toVitestSnippet } from './lib/export';
+export type { ExportEndpoint, ExportResult, PlaywrightPlan, PlaywrightStep } from './lib/export';
 export {
   PAGE_EVENTS,
   PAGE_PORT,

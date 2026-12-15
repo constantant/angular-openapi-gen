@@ -8,7 +8,84 @@
   >
     {{ S.addBreakpoint }}
   </button>
+  <button
+    type="button"
+    class="quiet"
+    data-testid="add-curl"
+    (click)="showCurl.set(!showCurl())"
+  >
+    {{ S.fromCurl }}
+  </button>
+  <details class="export" data-testid="export">
+    <summary [title]="S.exportHint">{{ S.exportTitle }}</summary>
+    <div class="menu">
+      @if (exportable()) {
+        <button
+          type="button"
+          data-action="export-playwright"
+          (click)="export('playwright')"
+        >
+          {{ S.exportPlaywright }}
+        </button>
+        <button
+          type="button"
+          data-action="export-vitest"
+          (click)="export('vitest')"
+        >
+          {{ S.exportVitest }}
+        </button>
+        <button
+          type="button"
+          data-action="export-pack"
+          (click)="export('pack')"
+        >
+          {{ S.exportPack }}
+        </button>
+      } @else {
+        <p class="muted">{{ S.exportNothing }}</p>
+      }
+      @if (exported(); as done) {
+        <p role="status" data-testid="export-saved">
+          {{ S.reportSaved(done.file) }}
+        </p>
+        @if (done.skipped.length > 0) {
+          <p>{{ S.exportSkipped(done.skipped.length) }}</p>
+          <ul data-testid="export-skipped">
+            @for (reason of done.skipped; track reason) {
+              <li>{{ reason }}</li>
+            }
+          </ul>
+        }
+      }
+    </div>
+  </details>
 </div>
+
+@if (showCurl()) {
+  <form
+    class="add curl"
+    data-testid="curl-form"
+    (submit)="$event.preventDefault(); addFromCurl()"
+  >
+    <label class="visually-hidden" for="curl-input">{{ S.curlLabel }}</label>
+    <textarea
+      id="curl-input"
+      data-testid="curl-input"
+      rows="3"
+      [placeholder]="S.curlPlaceholder"
+      [value]="curl()"
+      (input)="curl.set($any($event.target).value)"
+    ></textarea>
+    <button
+      type="submit"
+      class="primary"
+      data-action="add-curl"
+      [disabled]="!curl().trim()"
+    >
+      {{ S.curlAdd }}
+    </button>
+  </form>
+}
 
 @if (showAdd()) {
   <form

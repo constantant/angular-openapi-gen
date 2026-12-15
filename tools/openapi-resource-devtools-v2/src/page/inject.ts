@@ -6,6 +6,7 @@ import { installMockInterception, type ConfiguredEndpoint, type MockChaos } from
 import { runtimeDomTransport, serveRuntime } from '@angular-openapi-gen/devtools-protocol';
 import { PAGE_EVENTS, applyEndpoints } from '@angular-openapi-gen/devtools-core';
 import { mountIndicator } from './indicator';
+import { recordPageErrors } from './page-errors';
 
 /** How long the app's first requests wait for the extension to say what to mock. */
 const HOLD_MS = 1500;
@@ -21,6 +22,8 @@ if (!globals.__oarmV2Served__) {
   runtime.observeRequests();
   runtime.recordTraffic();
   serveRuntime(runtime, runtimeDomTransport(document));
+  // For reports: the page's errors, kept in page memory until someone makes one.
+  recordPageErrors(window);
 
   const indicator = mountIndicator(runtime, () => document.dispatchEvent(new CustomEvent(PAGE_EVENTS.allOff)));
   let applied = new Set<string>();

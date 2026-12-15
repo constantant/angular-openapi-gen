@@ -66,12 +66,14 @@ tools/
                               # applyDelta, transports, guards. See docs/design/devtools-v2.md
 
   devtools-core/              # internal, not published: framework-free v2 extension logic — pack format and
-                              # validation (parsePack), environments, compileSituations, applyEndpoints, the shell
-                              # messages and the panels' port connection
+                              # validation (parsePack), environments, compileSituations, applyEndpoints, schemas and
+                              # edge cases, replays (buildReplay / replayToPack) with redaction, HAR and cURL import,
+                              # export to Playwright / Vitest / a pack, the shell messages and the panels' connection
 
   openapi-resource-devtools-v2/ # v2 extension (preview, not released): optional host permissions, relay-only SW,
                               # packs and situations per site, page indicator + badge, side panel (toolbar icon,
-                              # apps/devtools-panel-v2), DevTools panel (traffic, rules, breakpoints, same app);
+                              # apps/devtools-panel-v2; Report and Open replay), DevTools panel (traffic, rules,
+                              # breakpoints, export, cURL; same app);
                               # e2e loads it in Chromium (also api-explorer-e2e:e2e-extension-v2). See its README
 
   openapi-resource-devtools/  # Chrome Extension shell (manifest, content script, service worker,

@@ -369,6 +369,9 @@ test('shows the pet, then the not-found page', async ({ page }) => {
 });
 ```
 
+An endpoint served somewhere else than `baseUrl` (another API) gives its own: `{ key, method, path, baseUrl }` in
+`endpoints`. The v2 DevTools extension's Playwright export uses this.
+
 How it works:
 
 - Before any page script runs, every page gets the runtime and the helper's bootstrap (main frame

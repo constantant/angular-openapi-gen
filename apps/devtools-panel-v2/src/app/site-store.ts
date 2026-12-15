@@ -55,6 +55,8 @@ export interface SiteStore {
   /** Shows one endpoint in a picked state on the site, or stops (`null`). */
   setPreview(preview: Preview | null): void;
   setChaos(chaos: ChaosSetting | null): void;
+  /** Recreates a replay on the site (the service worker checks it). */
+  openReplay(replay: unknown): void;
 }
 
 export const SITE_STORE = new InjectionToken<SiteStore>('SITE_STORE', {
@@ -182,6 +184,8 @@ export const SITE_STORE = new InjectionToken<SiteStore>('SITE_STORE', {
         forSite((o) => ({ type: 'set-preview', origin: o, preview })),
       setChaos: (chaos) =>
         forSite((o) => ({ type: 'set-chaos', origin: o, chaos })),
+      openReplay: (replay) =>
+        forSite((o) => ({ type: 'open-replay', origin: o, replay })),
     };
   },
 });
