@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Pet shop</title></head>
+  <body>
+    <button id="load" type="button">Load pets</button>
+    <button id="inventory" type="button">Load inventory</button>
+    <output id="result"></output>
+    <script>
+      // Talks to the Petstore API under /api/v3, as the spec's server says.
+      const result = document.getElementById('result');
+      async function get(path) {
+        try {
+          const response = await fetch(path);
+          result.textContent = response.status + ' ' + (await response.text());
+        } catch (error) {
+          result.textContent = 'failed: ' + error.message;
+        }
+      }
+      const load = () => get('/api/v3/pet/findByStatus?status=available');
+      document.getElementById('load').addEventListener('click', load);
+      document.getElementById('inventory').addEventListener('click', () => get('/api/v3/store/inventory'));
+      load();
+    </script>
+  </body>
+</html>

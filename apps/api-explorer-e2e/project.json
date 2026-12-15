@@ -18,6 +18,28 @@
         }
       }
     },
+    "e2e-extension-v2": {
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        {
+          "projects": ["api-explorer"],
+          "target": "build"
+        },
+        {
+          "projects": ["openapi-resource-devtools-v2"],
+          "target": "build-e2e"
+        }
+      ],
+      "options": {
+        "command": "playwright test --config=playwright.extension-v2.config.ts",
+        "cwd": "{projectRoot}"
+      },
+      "configurations": {
+        "ci": {
+          "command": "playwright test --config=playwright.extension-v2.config.ts --reporter=blob"
+        }
+      }
+    },
     "e2e-extension": {
       "executor": "nx:run-commands",
       "dependsOn": [

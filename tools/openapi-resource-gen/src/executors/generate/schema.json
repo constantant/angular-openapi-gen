@@ -144,6 +144,11 @@
       "type": "boolean",
       "default": false,
       "description": "Write api.schemas.json next to the lib: the JSON Schemas of every request body and documented response (components.schemas kept at the same pointer, nullable rewritten to a type array), for fixture checks and contract tests outside the bundle. Never imported by the lib."
+    },
+    "emitPack": {
+      "type": "boolean",
+      "default": false,
+      "description": "Write api.pack.json next to the lib: a starter pack for the DevTools extension with ready situations per operation (example data from the spec or its schema, empty list, each documented 4xx/5xx, 401 when the operation is secured, slow) and for the whole API (unreachable, server error). Never imported by the lib."
     }
   },
   "required": ["specPath", "outputDir"]

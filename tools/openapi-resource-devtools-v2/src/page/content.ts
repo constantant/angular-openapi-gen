@@ -2,7 +2,7 @@
 // (DOM events) and the service worker (a port). What the page sends is checked before it leaves the page; nothing is
 // read or kept here.
 import { clientDomTransport, isClientMessage, isRuntimeMessage } from '@angular-openapi-gen/devtools-protocol';
-import { PAGE_PORT, isEnvelope, type PageEnvelope } from '../shared/shell-messages';
+import { PAGE_EVENTS, PAGE_PORT, isEnvelope, type PageEnvelope, type PageShellMessage } from '../shared/shell-messages';
 
 const globals = window as unknown as { __oarmV2Relay__?: boolean };
 if (!globals.__oarmV2Relay__) {
@@ -17,10 +17,21 @@ if (!globals.__oarmV2Relay__) {
       // The extension was reloaded or removed: this script is orphaned.
       port = undefined;
       stopListening();
+      document.removeEventListener(PAGE_EVENTS.allOff, allOff);
       return;
     }
     port.onMessage.addListener((raw: unknown) => {
-      if (isEnvelope(raw) && raw.kind === 'protocol' && isClientMessage(raw.message)) page.send(raw.message);
+      if (!isEnvelope(raw)) return;
+      if (raw.kind === 'protocol') {
+        if (isClientMessage(raw.message)) page.send(raw.message);
+        return;
+      }
+      const message = raw.message as PageShellMessage;
+      if (message.type === 'apply') {
+        document.dispatchEvent(
+          new CustomEvent(PAGE_EVENTS.apply, { detail: { endpoints: message.endpoints, situations: message.situations } }),
+        );
+      }
     });
     // The service worker went to sleep, or the extension was reloaded: connect again (the panel then starts over).
     port.onDisconnect.addListener(() => {
@@ -38,6 +49,17 @@ if (!globals.__oarmV2Relay__) {
       port = undefined;
     }
   });
+
+  // "All off" on the indicator. Anything on the page could send it; it only ever turns mocking off.
+  const allOff = (): void => {
+    const envelope: PageEnvelope = { kind: 'shell', message: { type: 'all-off' } };
+    try {
+      port?.postMessage(envelope);
+    } catch {
+      port = undefined;
+    }
+  };
+  document.addEventListener(PAGE_EVENTS.allOff, allOff);
 
   connect();
 }

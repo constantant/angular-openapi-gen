@@ -7,7 +7,9 @@ and drives it: the v2 DevTools extension, or a test. Internal to this workspace,
   forwards every delta, and runs commands.
 - `createRuntimeClient(transport)`: client side. Keeps a copy of the runtime's snapshot current from the deltas
   (`applyDelta`), says `hello` again when the page reloads or a delta goes missing, and sends commands as promises.
-- Transports: `runtimeDomTransport()` / `clientDomTransport()` (DOM events on `document`), `memoryChannel()` (tests).
+- Transports: `runtimeDomTransport()` / `clientDomTransport()` (DOM events on `document`), `portTransport()` (a
+  `chrome.runtime.Port`, optionally sharing it with other messages), `broadcastChannelTransport()` (pages of one
+  origin: the extension panel's loopback mode), `memoryChannel()` (tests).
 - Guards: `isClientMessage`, `isRuntimeMessage`, `isRuntimeCommand`. A page is not trusted: validate what it sends.
 
 See [the design note](../../docs/design/devtools-v2.md).

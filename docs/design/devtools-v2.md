@@ -145,14 +145,21 @@ A rule is plain JSON, a superset of today's `MockBehaviorOrCases`:
 {
   "id": "r_7f3c",
   "match": { "method": "GET", "url": "{base}/pet/findByStatus", "query": { "status": "sold" } },
-  "action": { "respond": { "status": 200, "body": [], "delayMs": 800 } },
-  // or: { "sequence": [...] } | { "fail": { "status": 402, "body": {...} } }
+  "action": { "value": [], "status": 200, "delay": 800 },
+  // the runtime's own answers: { "error": {...}, "status": 402 } | { "sequence": [...] } | { "loading": true }
   //   | { "networkError": true } | { "timeout": true } | { "break": true } | { "passthrough": true }
   "operation": { "specId": "petstore", "operationId": "findPetsByStatus" }, // optional enrichment
-  "enabled": true,
-  "priority": 0
+  "key": "FIND_PETS_BY_STATUS", // optional: the generated mock key, so the rule also reaches an endpoint the app registers
+  "enabled": true
 }
 ```
+
+As built in phase 3 (`tools/devtools-core`): rules with the same key (default: method and URL) are one endpoint;
+rules with a condition become its cases and the others its answer for every other request; where situations
+overlap on one endpoint, the one switched on last wins. Between endpoints the runtime's usual ranking applies (more
+literal path segments first), so a whole-API wildcard does not override a specific endpoint. There is no `priority`
+field yet, and packs are compiled to `configure` endpoints by the extension rather than accepted by the runtime or
+the Playwright and `/testing` helpers directly.
 
 - `{base}` resolves against the pack's environment, so one pack works on dev, staging and prod.
 - The same JSON is accepted by `MockRuntime.configure`, by `installOpenApiMocks` (Playwright) and
@@ -169,7 +176,8 @@ A rule is plain JSON, a superset of today's `MockBehaviorOrCases`:
   "spec": { "url": "https://…/openapi.yaml" },           // optional; enables names, forms, validation
   "environments": {
     "staging": { "match": "https://staging.petstore.example/*", "base": "https://staging.petstore.example/api/v3" },
-    "local":   { "match": "http://localhost/*",             "base": "http://localhost:4200/api/v3" }
+    "local":   { "match": "http://localhost/*",             "base": "http://localhost:4200/api/v3" },
+    "spec":    { "base": "/api/v3" }                         // no match: the fallback for other sites
   },
   "situations": [
     { "id": "no-pets", "title": "No pets for sale", "description": "The shop list is empty.",
@@ -185,6 +193,9 @@ A rule is plain JSON, a superset of today's `MockBehaviorOrCases`:
 - a **deep link**: an `https://…#oarm=<pack-url>&situation=<id>` fragment the extension recognises
   on an opted-in site, or the "Open in extension" button of a hosted pack page,
 - `chrome.storage.managed` for organisations that deploy the extension by policy.
+
+Phase 3 built the URL and file ways; deep links and managed storage are still to come. Packs are not yet checked
+against their spec when loaded (that needs the spec store of phase 6), only against the pack format.
 
 **Who writes packs:**
 
@@ -301,7 +312,7 @@ with `source: 'app'`.
 
 ### Protocol v2
 
-- A shared lib, `libs/devtools-protocol`, holds message types, the version, and guards. All four
+- A shared lib, `tools/devtools-protocol`, holds message types, the version, and guards. All four
   parties import it: runtime adapter, content script, service worker and panel.
 - **Handshake:** `hello{version}` → `snapshot`, then a stream of deltas. Commands are acknowledged
   by an ID, so no `setTimeout` is needed to read the result.
@@ -336,7 +347,7 @@ with `source: 'app'`.
 - **Built on Angular 22:** zoneless, signals, InjectionToken stores (no `@Injectable`).
 - **UI kit:** Angular CDK (virtual scroll, overlay, a11y, drag-drop) plus a small style layer,
   instead of Angular Material, for density, theme-following and bundle size (see Open decisions).
-- **`libs/devtools-core`** is framework-free: the rule model, pack loading and validation,
+- **`tools/devtools-core`** is framework-free: the rule model, pack loading and validation,
   reducers over the protocol stream, edge-case generation, redaction, and exporters. Most of the
   logic lives here, where it is fast to test.
 
