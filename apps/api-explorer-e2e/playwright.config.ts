@@ -6,7 +6,7 @@ const baseURL = process.env['BASE_URL'] || 'http://localhost:4200';
 
 export default defineConfig({
   ...nxE2EPreset(__filename, { testDir: './src' }),
-  testIgnore: ['**/mock/**', '**/extension/**'],
+  testIgnore: ['**/mock/**', '**/extension/**', '**/extension-v2/**'],
   use: {
     baseURL,
     trace: 'on-first-retry',

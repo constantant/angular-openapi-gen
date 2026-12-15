@@ -130,6 +130,7 @@ Re-run the same command whenever your spec changes — the generator overwrites 
 | `excludeOperations` | no | — | Comma-separated `METHOD /path` entries or operationIds to leave out (e.g. `GET /sitemap.xml`). Errors if one matches nothing |
 | `excludeSecuritySchemes` | no | — | Comma-separated security scheme names to drop, or `*` for all: no security token for them, and tokens never send those credentials. Use it when an interceptor adds auth |
 | `emitSchemas` | no | `false` | Write `api.schemas.json`: the JSON Schemas of every request body and documented response, for fixture checks and contract tests outside the bundle. See [JSON Schemas outside the bundle](#json-schemas-outside-the-bundle---emitschemas) |
+| `emitPack` | no | `false` | Write `api.pack.json`: a starter pack of ready situations for the DevTools extension (v2 preview). See [A starter pack for the extension](#a-starter-pack-for-the-extension---emitpack) |
 | `verbose` | no | `false` | Print a `+`/`~`/`-` summary of created, updated, and deleted files after generation. |
 
 ---
@@ -219,6 +220,7 @@ actions:
   mocks.manifest.json               # (--includeMocks) machine-readable endpoints: params, body, every documented response, security
   mocks.endpoints.ts                # (--includeMocks) the same endpoints + type maps, no runtime imports (Playwright, Node tools)
   api.schemas.json                  # (--emitSchemas) JSON Schemas of every request body and response, for tools outside the bundle
+  api.pack.json                     # (--emitPack) starter pack of situations for the DevTools extension
   webhooks/
     {webhook-name}.webhook.ts       # (OAS 3.1 webhooks) InjectionToken<HttpInterceptorFn> per webhook
   {tag}/
@@ -384,6 +386,7 @@ Re-running the generator cleans up any file it no longer produces. This includes
 - `{tag}/index.ts` / `{tag}/index.mock.ts` barrel files when all endpoints for a tag are removed (e.g. after narrowing `--tagFilter`)
 - `mocks.manifest.json` and `mocks.endpoints.ts` when `--includeMocks` is dropped
 - `api.schemas.json` when `--emitSchemas` is dropped
+- `api.pack.json` when `--emitPack` is dropped
 
 Stale tag folders (left empty after their barrels are removed) are also deleted.
 
@@ -460,6 +463,52 @@ const schemaOf = (key: string, status: string) =>
 
 new Validator(schemaOf('GET_PET_BY_ID', '200'), '2020-12', false).validate(fixture).valid;
 ```
+
+### A starter pack for the extension (`--emitPack`)
+
+`--emitPack` writes `api.pack.json`, which the lib never imports: a pack of ready **situations** that a tester
+switches on in the DevTools extension (v2 preview) without writing a mock. Per operation:
+
+| Situation | When | Answer |
+| --- | --- | --- |
+| `<operationId>:example` | a JSON success response | the spec's `example` / first of `examples`, else a sample built from the schema (its own `example`, `default`, `const` and first `enum` values, plain placeholders otherwise; a circular schema stops where it repeats), with the documented status |
+| `<operationId>:empty` | an array response | `[]` |
+| `<operationId>:<status>` | each documented 4xx / 5xx | the error's example or sample, else `{ "message": <description> }` |
+| `<operationId>:401` | a secured operation without a documented 401 | `401` |
+| `<operationId>:slow` | an example exists | the example after 3 s |
+
+Plus two for the whole API: **Server unreachable** (every request fails as a network error) and **Server error
+everywhere** (500). Titles use the operation's summary (`Finds Pets by status: empty list`), groups its first tag.
+
+```json
+{
+  "pack": 1,
+  "id": "petstore",
+  "name": "Swagger Petstore - OpenAPI 3.0",
+  "environments": { "spec": { "base": "/api/v3" } },
+  "situations": [
+    {
+      "id": "findPetsByStatus:empty",
+      "title": "Finds Pets by status: empty list",
+      "group": "pet",
+      "rules": [
+        {
+          "key": "FIND_PETS_BY_STATUS",
+          "match": { "method": "GET", "url": "{base}/pet/findByStatus" },
+          "action": { "value": [] },
+          "operation": { "operationId": "findPetsByStatus", "tag": "pet" }
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `{base}` is where the API is on a site: the spec's first server (variables take their defaults), or what is set
+  in the extension, which suggests it from the requests the page makes.
+- `key` is the generated mock key, so a situation also applies to an endpoint the app registers itself.
+- An `action` is a mock behavior as the runtime takes it (`value`, `error`, `loading`, `networkError`, `timeout`,
+  `break`, `passthrough`, `sequence`), with `status`, `headers` and `delay`.
 
 ---
 

@@ -1,0 +1,55 @@
+# devtools-core
+
+The framework-free logic of the v2 DevTools extension: packs and situations. Internal to this workspace, not
+published. The service worker, the page script and the panels all use it; it is tested here, without a browser.
+
+- `parsePack(json)`: checks a pack file and returns a `Pack` (with `id` derived from `name` when missing), or throws
+  a `PackError` that says where and why (`situations[2].rules[0].action: must have exactly one of …`).
+- `resolveBase(pack, pageUrl, override?)`: where a pack's API is for a page — a base set by hand for the site, else
+  the first environment whose `match` fits the page (`*` wildcards; a pattern without a port matches every port),
+  else an environment without `match`.
+- `compileSituations(packs, siteSetup, pageUrl)`: the situations a site has on → the `ConfiguredEndpoint`s for the
+  page's runtime. Rules with the same key are one endpoint; rules with a condition (`path`, `query`, `headers`,
+  `body`) become cases, the others the answer for every other request; the situation switched on last wins. What
+  cannot be used (a pack that is gone, no base URL for the site) is left out and listed in `problems`.
+- `applyEndpoints(runtime, previousKeys, endpoints)`: brings a runtime to a new set of endpoints and releases its
+  `hold()`. Removes what the tool added and no longer wants; never removes an endpoint the app registered (it gets
+  its own behavior back).
+- `suggestBaseUrls(operations, observed)` / `findOperation(...)` / `packOperations(pack)`: where an API is served,
+  worked out from the requests the page made (ported from the v1 panel).
+
+A pack (`"pack": 1`):
+
+```jsonc
+{
+  "pack": 1,
+  "id": "petstore",
+  "name": "Petstore",
+  "environments": {
+    "staging": { "match": "https://staging.shop.example/*", "base": "https://staging-api.shop.example/v3" },
+    "spec": { "base": "/api/v3" }, // no match: the fallback
+  },
+  "situations": [
+    {
+      "id": "no-pets",
+      "title": "No pets for sale",
+      "group": "pet",
+      "rules": [
+        {
+          "key": "FIND_PETS_BY_STATUS", // optional: the generated mock key
+          "match": { "method": "GET", "url": "{base}/pet/findByStatus", "query": { "status": "available" } },
+          "action": { "value": [] }, // a runtime answer: value, error, networkError, …
+        },
+      ],
+    },
+  ],
+}
+```
+
+The generator writes a starter pack for a lib with `--emitPack`. See [the design note](../../docs/design/devtools-v2.md).
+
+```bash
+npx nx test devtools-core
+npx nx typecheck devtools-core
+npx nx lint devtools-core
+```

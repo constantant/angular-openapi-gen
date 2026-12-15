@@ -12,3 +12,20 @@ li { padding: 4px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 15
 .value { display: block; margin: 4px 0; }
 .value textarea { display: block; width: 100%; font: 12px ui-monospace, monospace; box-sizing: border-box; }
 pre { font: 11px ui-monospace, monospace; white-space: pre-wrap; }
+
+section { margin: 8px 0; }
+.toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.toolbar input[type='url'] { flex: 1 1 240px; }
+.file { cursor: pointer; text-decoration: underline; }
+.file input { display: none; }
+.problems li { color: #b3261e; border: 0; }
+.empty { opacity: 0.7; }
+article { border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
+article > header { display: flex; gap: 8px; align-items: center; }
+.base { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0; }
+.base input { flex: 1 1 200px; }
+.suggestions button { font-size: 11px; }
+details { margin: 2px 0; }
+summary { cursor: pointer; }
+.situation { display: flex; gap: 6px; align-items: baseline; padding: 1px 0 1px 12px; }
+.situation small { opacity: 0.7; }

@@ -1,26 +1,41 @@
 # OpenAPI Resource Mocks — v2 extension shell (preview)
 
-Phase 2 of the [v2 design](../../docs/design/devtools-v2.md): the extension shell the v2 panel will run in. It is
-built and tested here but **not released**: the shipped extension is still v1 (`tools/openapi-resource-devtools`),
+Phases 2 and 3 of the [v2 design](../../docs/design/devtools-v2.md): the extension shell the v2 panels will run in,
+and packs of situations. It is built and tested here but **not released**: the shipped extension is still v1 (`tools/openapi-resource-devtools`),
 and this one replaces it once the v2 panel reaches parity. Both can be loaded side by side.
 
 ## What is in it
 
 | Part | File | Job |
 | --- | --- | --- |
-| Manifest | `manifest.json` | `scripting` only, plus `optional_host_permissions: ["<all_urls>"]`. No static content script, no `tabs` |
-| Page runtime | `src/page/inject.ts` | MAIN world, document start: installs the mock runtime and serves it (`serveRuntime`) over DOM events |
-| Relay | `src/page/content.ts` | Isolated world, document start: DOM events ↔ a port to the service worker. Checks what the page sends |
-| Service worker | `src/background/sw.ts`, `sites.ts` | Relays the protocol between a tab's page and its panels; switches sites on and off. Keeps no mock state |
-| Panel | `src/panel/` | A minimal plain-DOM panel over `@angular-openapi-gen/devtools-protocol`, the test bed of the shell. The v2 Angular panel replaces it |
+| Manifest | `manifest.json` | `scripting` and `storage`, plus `optional_host_permissions: ["<all_urls>"]` and a toolbar `action`. No static content script, no `tabs` |
+| Page runtime | `src/page/inject.ts`, `indicator.ts` | MAIN world, document start: installs the mock runtime, holds requests until the situations arrive (1.5 s at most), serves the runtime (`serveRuntime`) over DOM events, applies situations (`applyEndpoints`), shows the "Mocked" indicator |
+| Relay | `src/page/content.ts` | Isolated world, document start: DOM events ↔ a port to the service worker. Checks what the page sends; passes on what to apply and "All off" |
+| Service worker | `src/background/sw.ts`, `sites.ts`, `packs.ts` | Relays the protocol between a tab's page and its panels; switches sites on and off; keeps packs and what each site has on; sends each page what to apply; sets the toolbar badge. Keeps no mock state |
+| Panel | `src/panel/` | A minimal plain-DOM panel over `@angular-openapi-gen/devtools-protocol`: site switch, packs and situations, endpoints, held requests. The test bed of the shell; the v2 Angular panels replace it |
 
 **A site is off until the user allows it.** "Allow on this site" in the panel asks for the host permission (the
 browser's prompt names the site), then the service worker registers the two document-start scripts for the host (all
 ports) and patches the open tab in place. Turning it off unregisters them and gives the permission back; the open page
 keeps the patch until it reloads.
 
-**Nothing is stored yet.** Mocks set from the panel live in the page's runtime and are gone after a reload. Packs and
-situations (phase 3) bring persistence.
+## Packs and situations
+
+A **pack** is a JSON file of **situations** for one API ("Finds Pets by status: empty list", "Server unreachable");
+the format and how situations combine are in [devtools-core](../devtools-core/README.md). The generator writes a
+starter pack per lib with `--emitPack` (`libs/petstore-data-access/src/api.pack.json`).
+
+- **Load** a pack in the panel from a URL or a file. It is checked first; a broken one is refused with the reason.
+- **Where the API is** comes from the pack's environment for the site. It can be set by hand, and the panel suggests
+  it from the requests the page makes (`Use https://petstore.swagger.io/v2 (3 seen)`).
+- **Switch situations on** per site. They are kept in `chrome.storage.local` (`oarm_v2_packs`, `oarm_v2_setups`), so
+  they apply on every load of the site, from its first request: the page holds requests until the service worker
+  has sent what to apply.
+- **Knowing what is mocked:** a pill on the page ("Mocked: 2 situations") with **All off**, and the number of
+  situations on the toolbar icon of the tab.
+
+Mocks set from the panel by hand (Respond, Fail, …) still live only in the page's runtime and are gone after a
+reload.
 
 ## The panel's three modes
 
@@ -34,10 +49,12 @@ situations (phase 3) bring persistence.
 ```bash
 npx nx build openapi-resource-devtools-v2   # → dist/tools/openapi-resource-devtools-v2 (Load unpacked in chrome://extensions)
 npx nx e2e openapi-resource-devtools-v2     # builds the e2e variant and runs Playwright (needs `npx playwright install chromium`)
+npx nx run api-explorer-e2e:e2e-extension-v2  # the Petstore starter pack against api-explorer's production build
 npx nx typecheck openapi-resource-devtools-v2
 ```
 
 The e2e variant (`build-e2e` → `dist/tools/openapi-resource-devtools-v2-e2e`) grants `localhost` and `127.0.0.1` in
-the manifest, because Playwright cannot click the browser's permission prompt, and adds the loopback fixture page.
+the manifest, because Playwright cannot click the browser's permission prompt, adds the loopback fixture page, and
+draws the page indicator in an open shadow root (closed in the real build) so tests can reach it.
 
 Not covered by the e2e tests: the panel inside real DevTools (`chrome.devtools.*`), and the permission prompt itself.

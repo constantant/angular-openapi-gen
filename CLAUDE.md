@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Angular 22 · Nx monorepo · InjectionToken-based REST data access from OpenAPI specs via `httpResource`.
 
-> **Implementation status**: Three published packages — `@constantant/openapi-resource-gen` (also a standalone `openapi-resource-gen` CLI), `@constantant/openapi-resource-mocks`, Chrome Extension `openapi-resource-devtools` (versions: each `package.json` / `manifest.json`). Data-access libs: `github`, `petstore`, `weather`, `youtube` — all generated with `--includeMocks=true --specId=<name>`. `apps/api-explorer` is wired up with routes and Angular Material UI. `apps/devtools-panel` is the Angular 22 panel app bundled inside the Chrome Extension.
+> **Implementation status**: Three published packages — `@constantant/openapi-resource-gen` (also a standalone `openapi-resource-gen` CLI), `@constantant/openapi-resource-mocks`, Chrome Extension `openapi-resource-devtools` (versions: each `package.json` / `manifest.json`). Data-access libs: `github`, `petstore`, `weather`, `youtube` — all generated with `--includeMocks=true --specId=<name>`; `petstore` also with `--validateResponses --httpClientTags=store --httpClientOperations=uploadFile --reportProgress --callOptions --emitPack` (regenerating with exactly these leaves it unchanged). `apps/api-explorer` is wired up with routes and Angular Material UI. `apps/devtools-panel` is the Angular 22 panel app bundled inside the Chrome Extension.
 
 ---
 
@@ -62,8 +62,12 @@ tools/
                               # a client (v2 DevTools extension, tests) — serveRuntime, createRuntimeClient,
                               # applyDelta, transports, guards. See docs/design/devtools-v2.md
 
-  openapi-resource-devtools-v2/ # v2 extension shell (preview, not released): optional host permissions,
-                              # relay-only SW, minimal protocol panel; e2e loads it in Chromium. See its README
+  devtools-core/              # internal, not published: framework-free v2 extension logic — pack format and
+                              # validation (parsePack), environments, compileSituations, applyEndpoints
+
+  openapi-resource-devtools-v2/ # v2 extension (preview, not released): optional host permissions, relay-only SW,
+                              # packs and situations per site, page indicator + badge, minimal protocol panel;
+                              # e2e loads it in Chromium (also api-explorer-e2e:e2e-extension-v2). See its README
 
   openapi-resource-devtools/  # Chrome Extension shell (manifest, content script, service worker,
                               # devtools page). Panel UI lives in apps/devtools-panel/.
@@ -255,6 +259,7 @@ provideHttpClient(withInterceptors([myapiDigestAuthInterceptor])),
   "excludeOperations": "optional: comma-separated 'METHOD /path' entries or operationIds to leave out (errors if one matches nothing)",
   "excludeSecuritySchemes": "optional: comma-separated security scheme names to drop, or * for all",
   "emitSchemas": "true | false (default: false) — write api.schemas.json (request/response JSON Schemas for contract tests; never imported by the lib)",
+  "emitPack": "true | false (default: false) — write api.pack.json: a starter pack of situations for the v2 DevTools extension (example data, empty list, each 4xx/5xx, 401, slow per operation; unreachable / server error for the whole API); never imported by the lib",
   "httpClientTags": "optional: comma-separated tags that use HttpClient regardless of clientType (errors if unmatched)",
   "httpClientOperations": "optional: comma-separated operationIds that use HttpClient regardless of clientType (errors if unmatched)",
   "validateResponses": "true | false (default: false) — validate JSON responses at runtime against the spec schema via httpResource's parse hook; requires @cfworker/json-schema",

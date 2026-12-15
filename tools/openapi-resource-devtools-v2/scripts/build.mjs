@@ -36,6 +36,8 @@ await build({
   minify: !e2e,
   sourcemap: e2e ? 'inline' : false,
   tsconfig: join(project, 'tsconfig.lib.json'),
+  // Tests reach the page indicator through an open shadow root; users get a closed one.
+  define: { OARM_SHADOW_MODE: JSON.stringify(e2e ? 'open' : 'closed') },
   logLevel: 'warning',
 });
 

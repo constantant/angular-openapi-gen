@@ -1,4 +1,6 @@
 import type { ClientMessage, RuntimeMessage } from '@angular-openapi-gen/devtools-protocol';
+import type { CompiledSituations, Pack, ResolvedBase, SiteSetup } from '@angular-openapi-gen/devtools-core';
+import type { ConfiguredEndpoint } from '@constantant/openapi-resource-mocks/runtime';
 
 /**
  * Every message on the extension's ports is either a protocol message, relayed between the runtime in the page and
@@ -13,7 +15,17 @@ export type PanelRequest =
   /** Run on the site from now on (the panel got the host permission first) and patch the open tab. */
   | { type: 'enable-site'; origin: string }
   /** Stop running on the site; the open page keeps the patch until it reloads. */
-  | { type: 'disable-site'; origin: string };
+  | { type: 'disable-site'; origin: string }
+  /** The packs, and what the site has set from them. */
+  | { type: 'get-packs'; origin: string }
+  /** Keep a pack (checked by the service worker); one with the same id is replaced. */
+  | { type: 'add-pack'; origin: string; pack: unknown }
+  | { type: 'remove-pack'; origin: string; packId: string }
+  | { type: 'set-situation'; origin: string; packId: string; situationId: string; enabled: boolean }
+  /** Where a pack's API is on the site, set by hand; `''` goes back to the pack's environments. */
+  | { type: 'set-base'; origin: string; packId: string; base: string }
+  /** Every situation of the site off. */
+  | { type: 'all-off'; origin: string };
 
 /** From the service worker to a panel. */
 export type PanelNotice =
@@ -21,9 +33,36 @@ export type PanelNotice =
   /** The tab's page connected (it loaded, or reconnected after the service worker slept): say hello again. */
   | { type: 'page-attached' }
   | { type: 'page-detached' }
+  | { type: 'packs'; packs: PacksState }
   | { type: 'error'; message: string };
 
-export type ShellMessage = PanelRequest | PanelNotice;
+/** What the panel shows about packs for one site. */
+export interface PacksState {
+  origin: string;
+  packs: Pack[];
+  setup: SiteSetup;
+  /** Where each pack's API is for the site, by pack id; absent when it is not known. */
+  bases: Record<string, ResolvedBase | undefined>;
+  problems: string[];
+}
+
+/** From the service worker to a page (through its content script), and back. */
+export type PageShellMessage =
+  /** What the page's runtime should mock now: on connect, and whenever the site's situations change. */
+  | { type: 'apply'; endpoints: ConfiguredEndpoint[]; situations: CompiledSituations['situations'] }
+  /** "All off" on the page's indicator. */
+  | { type: 'all-off' };
+
+export type ShellMessage = PanelRequest | PanelNotice | PageShellMessage;
+
+/**
+ * The DOM events between the content script and the page's own script (inject.js), beside the protocol's: the
+ * content script hands over what to apply, the page asks for "All off".
+ */
+export const PAGE_EVENTS = {
+  apply: 'oarm-v2:apply',
+  allOff: 'oarm-v2:all-off',
+} as const;
 
 export interface SiteState {
   origin: string;

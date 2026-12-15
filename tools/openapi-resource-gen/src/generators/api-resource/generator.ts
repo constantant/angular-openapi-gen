@@ -38,6 +38,7 @@ import { parseServerVariables, renderBaseUrlFile, renderServerVariablesFile } fr
 import { preprocessSpec, type OverlayDocument } from './preprocess-spec';
 import { renderEndpointsFile } from './render-endpoints';
 import { renderSchemasDocument } from './render-schemas';
+import { renderPackDocument } from './render-pack';
 import type { SecuritySchemeModel } from './endpoint-model';
 
 /** First line of every generated .ts file. */
@@ -121,6 +122,11 @@ export interface ApiResourceGeneratorSchema {
    * tools outside the bundle (fixture checks, contract tests). Never imported by the lib.
    */
   emitSchemas?: boolean;
+  /**
+   * Write `api.pack.json`: a starter pack for the DevTools extension, with ready situations per operation (example
+   * data, empty list, each documented error, 401, slow) and for the whole API. Never imported by the lib.
+   */
+  emitPack?: boolean;
 }
 
 function splitList(v: string | undefined): Set<string> {
@@ -354,6 +360,7 @@ async function generateApiResources(
         f.endsWith('mocks.manifest.json') ||
         f.endsWith('/mocks.endpoints.ts') ||
         f.endsWith('/api.schemas.json') ||
+        f.endsWith('/api.pack.json') ||
         f.endsWith('/index.ts') ||
         f.endsWith('/index.mock.ts') ||
         f.endsWith('/index.msw.ts'),
@@ -674,6 +681,12 @@ async function generateApiResources(
       const schemasPath = joinPathFragments(outputDir, 'api.schemas.json');
       tree.write(schemasPath, renderSchemasDocument(cleanedParsed as Record<string, unknown>, endpoints.filter((ep) => !ep.navigation), specId));
       writtenFiles.add(schemasPath);
+    }
+
+    if (options.emitPack) {
+      const packPath = joinPathFragments(outputDir, 'api.pack.json');
+      tree.write(packPath, renderPackDocument(api, endpoints, specId));
+      writtenFiles.add(packPath);
     }
 
     if (includeMswHandlers) {

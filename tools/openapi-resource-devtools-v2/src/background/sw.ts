@@ -1,30 +1,85 @@
-// The service worker relays the protocol between a tab's page and the panels following that tab, and switches
-// sites on and off. It keeps no mock state: the runtime in the page is the only owner of it, so the worker can sleep
-// and wake at any time (ports reconnect, the panel says hello again and gets a fresh snapshot).
+// The service worker relays the protocol between a tab's page and the panels following that tab, switches sites on
+// and off, keeps the packs, and tells each page which situations to apply. It keeps no mock state: the runtime in
+// the page owns that, and the worker can sleep and wake at any time (ports reconnect, the panel says hello again and
+// gets a fresh snapshot, the page gets its situations again).
 import {
   PAGE_PORT,
   PANEL_PORT_PREFIX,
   isEnvelope,
+  type PageShellMessage,
   type PanelNotice,
   type PanelRequest,
   type ShellMessage,
 } from '../shared/shell-messages';
+import { addPack, allOff, compileFor, packsState, removePack, setBase, setSituation } from './packs';
 import { disableSite, enableSite, siteState } from './sites';
 
-const pages = new Map<number, chrome.runtime.Port>();
+interface Page {
+  port: chrome.runtime.Port;
+  url: string;
+  origin: string;
+}
+
+const pages = new Map<number, Page>();
 const panels = new Map<number, Set<chrome.runtime.Port>>();
+/** The site each panel last asked about packs for: it hears when they change. */
+const panelOrigins = new Map<chrome.runtime.Port, string>();
 
 function notifyPanels(tabId: number, notice: PanelNotice): void {
   for (const panel of panels.get(tabId) ?? []) panel.postMessage({ kind: 'shell', message: notice });
 }
 
+const REQUEST_FIELDS: Record<PanelRequest['type'], Record<string, 'string' | 'boolean' | 'any'>> = {
+  'get-site': { origin: 'string' },
+  'enable-site': { origin: 'string' },
+  'disable-site': { origin: 'string' },
+  'get-packs': { origin: 'string' },
+  'add-pack': { origin: 'string', pack: 'any' },
+  'remove-pack': { origin: 'string', packId: 'string' },
+  'set-situation': { origin: 'string', packId: 'string', situationId: 'string', enabled: 'boolean' },
+  'set-base': { origin: 'string', packId: 'string', base: 'string' },
+  'all-off': { origin: 'string' },
+};
+
 function isPanelRequest(message: unknown): message is PanelRequest {
   if (typeof message !== 'object' || message === null) return false;
-  const { type, origin } = message as { type?: unknown; origin?: unknown };
-  return (type === 'get-site' || type === 'enable-site' || type === 'disable-site') && typeof origin === 'string';
+  const fields = REQUEST_FIELDS[(message as { type?: string }).type as PanelRequest['type']];
+  if (!fields) return false;
+  const value = message as Record<string, unknown>;
+  return Object.entries(fields).every(([name, type]) => (type === 'any' ? name in value : typeof value[name] === type));
 }
 
-async function handle(request: PanelRequest, tabId: number): Promise<ShellMessage> {
+/** Sends a page what to mock, and shows on the toolbar icon how many situations are on for its tab. */
+async function applyTo(tabId: number): Promise<void> {
+  const page = pages.get(tabId);
+  if (!page) return;
+  const compiled = await compileFor(page.url);
+  const message: PageShellMessage = { type: 'apply', endpoints: compiled.endpoints, situations: compiled.situations };
+  try {
+    page.port.postMessage({ kind: 'shell', message });
+  } catch {
+    return; // the page went away meanwhile
+  }
+  const count = compiled.situations.length;
+  await chrome.action.setBadgeText({ tabId, text: count > 0 ? String(count) : '' }).catch(() => undefined);
+}
+
+/** After a change to the packs or to a site's situations: its open pages apply it, its panels show it. */
+async function refresh(origin?: string): Promise<void> {
+  const tabs = [...pages].filter(([, page]) => origin === undefined || page.origin === origin).map(([tabId]) => tabId);
+  await Promise.all(tabs.map(applyTo));
+  for (const [panel, panelOrigin] of panelOrigins) {
+    if (origin !== undefined && panelOrigin !== origin) continue;
+    const state = await packsState(panelOrigin, pageUrlOf(panelOrigin));
+    panel.postMessage({ kind: 'shell', message: { type: 'packs', packs: state } satisfies PanelNotice });
+  }
+}
+
+function pageUrlOf(origin: string): string | undefined {
+  return [...pages.values()].find((page) => page.origin === origin)?.url;
+}
+
+async function handle(request: PanelRequest, tabId: number, port: chrome.runtime.Port): Promise<ShellMessage> {
   switch (request.type) {
     case 'get-site':
       return { type: 'site', site: await siteState(request.origin) };
@@ -32,23 +87,57 @@ async function handle(request: PanelRequest, tabId: number): Promise<ShellMessag
       return { type: 'site', site: await enableSite(request.origin, tabId) };
     case 'disable-site':
       return { type: 'site', site: await disableSite(request.origin) };
+    case 'get-packs':
+      break;
+    case 'add-pack':
+      await addPack(request.pack);
+      await refresh();
+      break;
+    case 'remove-pack':
+      await removePack(request.packId);
+      await refresh();
+      break;
+    case 'set-situation':
+      await setSituation(request.origin, request.packId, request.situationId, request.enabled);
+      await refresh(request.origin);
+      break;
+    case 'set-base':
+      await setBase(request.origin, request.packId, request.base);
+      await refresh(request.origin);
+      break;
+    case 'all-off':
+      await allOff(request.origin);
+      await refresh(request.origin);
+      break;
   }
+  panelOrigins.set(port, request.origin);
+  return { type: 'packs', packs: await packsState(request.origin, pageUrlOf(request.origin)) };
 }
 
 function connectPage(port: chrome.runtime.Port): void {
   const tabId = port.sender?.tab?.id;
+  const url = port.sender?.url;
   // Only the top frame of a tab is followed.
-  if (tabId === undefined || port.sender?.frameId !== 0) return;
-  pages.set(tabId, port);
+  if (tabId === undefined || port.sender?.frameId !== 0 || !url) return;
+  const origin = new URL(url).origin;
+  pages.set(tabId, { port, url, origin });
   port.onMessage.addListener((raw: unknown) => {
-    if (!isEnvelope(raw) || raw.kind !== 'protocol') return;
-    for (const panel of panels.get(tabId) ?? []) panel.postMessage(raw);
+    if (!isEnvelope(raw)) return;
+    if (raw.kind === 'protocol') {
+      for (const panel of panels.get(tabId) ?? []) panel.postMessage(raw);
+      return;
+    }
+    if ((raw.message as { type?: unknown }).type === 'all-off') {
+      void allOff(origin).then(() => refresh(origin));
+    }
   });
   port.onDisconnect.addListener(() => {
-    if (pages.get(tabId) !== port) return; // a newer page of the tab took over
+    if (pages.get(tabId)?.port !== port) return; // a newer page of the tab took over
     pages.delete(tabId);
     notifyPanels(tabId, { type: 'page-detached' });
+    void chrome.action.setBadgeText({ tabId, text: '' }).catch(() => undefined);
   });
+  void applyTo(tabId);
   notifyPanels(tabId, { type: 'page-attached' });
 }
 
@@ -64,11 +153,11 @@ function connectPanel(port: chrome.runtime.Port, tabId: number): void {
   port.onMessage.addListener((raw: unknown) => {
     if (!isEnvelope(raw)) return;
     if (raw.kind === 'protocol') {
-      pages.get(tabId)?.postMessage(raw);
+      pages.get(tabId)?.port.postMessage(raw);
       return;
     }
     if (!isPanelRequest(raw.message)) return;
-    handle(raw.message, tabId).then(
+    handle(raw.message, tabId, port).then(
       (reply) => port.postMessage({ kind: 'shell', message: reply }),
       (error: unknown) =>
         port.postMessage({ kind: 'shell', message: { type: 'error', message: error instanceof Error ? error.message : String(error) } }),
@@ -76,6 +165,7 @@ function connectPanel(port: chrome.runtime.Port, tabId: number): void {
   });
   port.onDisconnect.addListener(() => {
     followers?.delete(port);
+    panelOrigins.delete(port);
     if (followers?.size === 0) panels.delete(tabId);
   });
   if (pages.has(tabId)) port.postMessage({ kind: 'shell', message: { type: 'page-attached' } });
@@ -95,3 +185,5 @@ chrome.runtime.onConnect.addListener((port) => {
 chrome.tabs.onRemoved.addListener((tabId) => {
   pages.delete(tabId);
 });
+
+void chrome.action.setBadgeBackgroundColor({ color: '#b3261e' }).catch(() => undefined);

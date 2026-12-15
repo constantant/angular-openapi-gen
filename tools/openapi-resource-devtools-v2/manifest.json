@@ -2,17 +2,25 @@
   "manifest_version": 3,
   "name": "OpenAPI Resource Mocks v2 (preview)",
   "version": "0.1.0",
-  "description": "Preview of the v2 extension shell: mock and inspect the API requests of a site you allow, driven from DevTools.",
+  "description": "Preview of the v2 extension: switch situations from a pack on a site you allow, and mock and inspect its API requests from DevTools.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
+  "action": {
+    "default_title": "API Mocks"
+  },
   "devtools_page": "devtools.html",
   "background": {
     "service_worker": "sw.js"
   },
-  "permissions": ["scripting"],
-  "optional_host_permissions": ["<all_urls>"]
+  "permissions": [
+    "scripting",
+    "storage"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ]
 }

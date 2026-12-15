@@ -12,6 +12,19 @@
       <span id="status" data-testid="status"></span>
     </header>
     <p id="error" class="error" data-testid="error" role="alert"></p>
+    <section id="packs-section" data-testid="packs-section">
+      <h2>Situations</h2>
+      <div class="toolbar">
+        <input id="pack-url" data-testid="pack-url" type="url" placeholder="Pack URL, e.g. https://…/api.pack.json" />
+        <button id="pack-load" type="button" data-testid="pack-load">Load pack</button>
+        <label class="file">Open pack file… <input id="pack-file" data-testid="pack-file" type="file" accept=".json,application/json" /></label>
+        <input id="situation-filter" data-testid="situation-filter" type="search" placeholder="Find a situation" />
+        <button id="all-off" type="button" data-testid="all-off">All off</button>
+      </div>
+      <ul id="problems" class="problems" data-testid="problems"></ul>
+      <p id="packs-empty" class="empty" data-testid="packs-empty">No pack yet. Load one from a URL or a file: a pack holds ready-made situations for an API.</p>
+      <div id="packs" data-testid="packs"></div>
+    </section>
     <label class="value">Value (JSON) for Respond / Answer
       <textarea id="value" data-testid="value" rows="3" spellcheck="false">{}</textarea>
     </label>

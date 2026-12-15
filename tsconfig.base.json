@@ -63,6 +63,9 @@
       ],
       "@angular-openapi-gen/devtools-protocol": [
         "./tools/devtools-protocol/src/index.ts"
+      ],
+      "@angular-openapi-gen/devtools-core": [
+        "./tools/devtools-core/src/index.ts"
       ]
     }
   },
