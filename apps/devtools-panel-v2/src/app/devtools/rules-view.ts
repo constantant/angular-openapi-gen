@@ -13,11 +13,18 @@ import type {
 } from '@constantant/openapi-resource-mocks/runtime';
 import {
   edgeCases,
+  endpointsFromRules,
+  parseCurl,
   responseSchemaFor,
+  toPack,
+  toPlaywrightSpec,
+  toVitestSnippet,
   type EdgeCase,
 } from '@angular-openapi-gen/devtools-core';
 import { ValueEditor } from '../editor/value-editor';
+import { BROWSER, PANEL_CONTEXT } from '../panel-context';
 import { RUNTIME_STORE } from '../runtime-store';
+import { SAVE_FILE, fileName } from '../save-file';
 import { SITE_STORE } from '../site-store';
 import { S } from '../strings';
 import { behaviorLabel, shortUrl } from './mocking';
@@ -39,6 +46,19 @@ export class RulesView {
   protected readonly METHODS = METHODS;
   protected readonly runtime = inject(RUNTIME_STORE);
   private readonly site = inject(SITE_STORE);
+  private readonly browser = inject(BROWSER);
+  private readonly tabId = inject(PANEL_CONTEXT).tabId;
+  private readonly save = inject(SAVE_FILE);
+  /** Whether the "Add from cURL" form is open, and what is typed in it. */
+  protected readonly showCurl = signal(false);
+  protected readonly curl = signal('');
+  /** What the last export left out, and the file it wrote. */
+  protected readonly exported = signal<
+    { file: string; skipped: string[] } | undefined
+  >(undefined);
+  protected readonly exportable = computed(
+    () => endpointsFromRules(this.runtime.rules()).output.length > 0,
+  );
   /** The rule shown in the editor, by key (the panel selects one after "Mock this"). */
   readonly selectedKey = model<string | undefined>(undefined);
   /** Whether the "Add a breakpoint" form is open. */
@@ -146,6 +166,93 @@ export class RulesView {
       .run({ type: 'unregister', key: rule.key })
       .catch(() => undefined);
     if (this.selectedKey() === rule.key) this.selectedKey.set(undefined);
+  }
+
+  /** A rule for the request of a cURL command, answered by the real API until an answer is set here. */
+  protected async addFromCurl(): Promise<void> {
+    let request: ReturnType<typeof parseCurl>;
+    try {
+      request = parseCurl(this.curl());
+    } catch (error) {
+      this.runtime.error.set(
+        error instanceof Error ? error.message : String(error),
+      );
+      return;
+    }
+    const url = new URL(request.url);
+    const key = `${request.method} ${url.host}${url.pathname}`;
+    await this.runtime
+      .run({
+        type: 'register',
+        endpoint: {
+          key,
+          rule: {
+            method: request.method,
+            baseUrl: url.origin,
+            path: url.pathname,
+          },
+        },
+      })
+      .then(() => {
+        this.curl.set('');
+        this.showCurl.set(false);
+        this.selectedKey.set(key);
+      })
+      .catch(() => undefined);
+  }
+
+  /** Writes what the page is answered with now as a Playwright test, a component test or a pack. */
+  protected async export(
+    kind: 'playwright' | 'vitest' | 'pack',
+  ): Promise<void> {
+    const { output: endpoints, skipped: notWritable } = endpointsFromRules(
+      this.runtime.rules(),
+    );
+    const pageUrl =
+      (await this.browser.tabUrl(this.tabId)) ?? this.site.origin() ?? '';
+    let path = pageUrl;
+    try {
+      path = new URL(pageUrl).pathname;
+    } catch {
+      // keep it
+    }
+    const title = `${path} as mocked`;
+    const name = fileName(path === '/' ? 'home' : path, 'page');
+    let file: string;
+    let content: string;
+    let skipped: string[];
+    if (kind === 'playwright') {
+      const result = toPlaywrightSpec(endpoints, {
+        title,
+        pageUrl,
+        createdAt: new Date(),
+      });
+      [file, content, skipped] = [
+        `${name}.spec.ts`,
+        result.output,
+        result.skipped,
+      ];
+    } else if (kind === 'vitest') {
+      const result = toVitestSnippet(endpoints);
+      [file, content, skipped] = [
+        `${name}.mocks.ts`,
+        result.output,
+        result.skipped,
+      ];
+    } else {
+      const result = toPack(endpoints, { name: `Exported: ${path}`, title });
+      [file, content, skipped] = [
+        `${name}.pack.json`,
+        JSON.stringify(result.output, null, 2),
+        result.skipped,
+      ];
+    }
+    this.save(
+      file,
+      content,
+      kind === 'pack' ? 'application/json' : 'text/plain',
+    );
+    this.exported.set({ file, skipped: [...notWritable, ...skipped] });
   }
 
   /** A rule that holds every request to a URL pattern (`*` one path segment, `**` any number). */

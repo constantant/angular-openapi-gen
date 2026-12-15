@@ -46,6 +46,8 @@ export interface EndpointDescription {
   operationId?: string;
   tag?: string;
   responseType?: 'json' | 'text' | 'blob';
+  /** Where this endpoint is served, when it is not under the `baseUrl` of the options (another API). */
+  baseUrl?: string;
 }
 
 export interface OpenApiMocksOptions {
@@ -266,7 +268,7 @@ export async function installOpenApiMocks<R = Record<string, unknown>, E = Recor
       const behavior = current(d.key);
       return {
         key: d.key,
-        rule: { method: d.method, baseUrl: options.baseUrl, path: d.path },
+        rule: { method: d.method, baseUrl: d.baseUrl ?? options.baseUrl, path: d.path },
         meta,
         ...(behavior ? { behavior } : {}),
       };

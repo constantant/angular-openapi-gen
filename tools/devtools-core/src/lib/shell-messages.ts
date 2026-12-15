@@ -32,7 +32,12 @@ export type PanelRequest =
   /** Show one endpoint in a picked state (the state gallery, an edited value), or stop (`null`). */
   | { type: 'set-preview'; origin: string; preview: Preview | null }
   /** Chaos on the site's API, or off (`null`). */
-  | { type: 'set-chaos'; origin: string; chaos: ChaosSetting | null };
+  | { type: 'set-chaos'; origin: string; chaos: ChaosSetting | null }
+  /**
+   * Recreate a replay on the site (checked by the service worker): it becomes the replay pack, whose situations
+   * replace what the site had on, with the replay's chaos.
+   */
+  | { type: 'open-replay'; origin: string; replay: unknown };
 
 /** From the service worker to a panel. */
 export type PanelNotice =

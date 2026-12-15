@@ -1,0 +1,112 @@
+@if (!open()) {
+  <button
+    type="button"
+    data-testid="report-open"
+    [title]="S.reportHint"
+    (click)="start()"
+  >
+    {{ S.report }}
+  </button>
+} @else {
+  <section class="report" data-testid="report" aria-labelledby="report-heading">
+    <h2 id="report-heading">{{ S.report }}</h2>
+    @if (replay(); as replay) {
+      <label for="report-title">{{ S.reportTitle }}</label>
+      <input
+        id="report-title"
+        data-testid="report-title"
+        [placeholder]="S.reportTitlePlaceholder"
+        [value]="title()"
+        (input)="title.set($any($event.target).value)"
+      />
+      <label for="report-note">{{ S.reportNote }}</label>
+      <textarea
+        id="report-note"
+        data-testid="report-note"
+        rows="3"
+        [placeholder]="S.reportNotePlaceholder"
+        [value]="note()"
+        (input)="note.set($any($event.target).value)"
+      ></textarea>
+
+      <p data-testid="report-summary">
+        {{
+          S.reportContents(
+            replay.traffic.length,
+            replay.errors.length,
+            situationsOn()
+          )
+        }}
+      </p>
+
+      <h3>{{ S.reportRedacted }}</h3>
+      @if (redactions().length > 0) {
+        <ul data-testid="report-redactions">
+          @for (r of redactions(); track r.where + r.name) {
+            <li [attr.data-redacted]="r.name">
+              {{ S.reportRedaction(r.name, r.where, r.count) }}
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="muted" data-testid="report-redactions">
+          {{ S.reportNothingRedacted }}
+        </p>
+      }
+
+      @if (collected()?.screenshot; as shot) {
+        <label class="switch">
+          <input
+            type="checkbox"
+            data-testid="report-screenshot"
+            [checked]="withScreenshot()"
+            (change)="withScreenshot.set($any($event.target).checked)"
+          />
+          {{ S.reportScreenshot }}
+        </label>
+        @if (withScreenshot()) {
+          <img class="shot" [src]="shot" alt="" />
+          <p class="hint">{{ S.reportScreenshotHint }}</p>
+        }
+      } @else {
+        <p class="hint" data-testid="report-no-screenshot">
+          {{ S.reportNoScreenshot }}
+        </p>
+      }
+
+      <div class="actions">
+        <button
+          type="button"
+          class="primary"
+          data-testid="report-save"
+          (click)="saveReplay()"
+        >
+          {{ S.saveReplay }}
+        </button>
+        <button type="button" data-testid="report-har" (click)="saveHar()">
+          {{ S.saveHar }}
+        </button>
+        <button
+          type="button"
+          data-testid="report-markdown"
+          (click)="saveSummary()"
+        >
+          {{ S.saveSummary }}
+        </button>
+        <button
+          type="button"
+          class="quiet"
+          data-testid="report-cancel"
+          (click)="cancel()"
+        >
+          {{ S.cancel }}
+        </button>
+      </div>
+      @if (saved(); as message) {
+        <p role="status" data-testid="report-saved">{{ message }}</p>
+      }
+    } @else {
+      <p class="muted">{{ S.reportCollecting }}</p>
+    }
+  </section>
+}

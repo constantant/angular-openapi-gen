@@ -157,6 +157,23 @@ seed shown as "Run N"); the runtime rolls a seeded random per request on the pac
 timeout, latency), so a reload replays the same run. All off clears the preview and chaos. Not built: screenshots in
 the gallery, saving an edited state as a situation, and chaos per group; CodeMirror stays deferred to phase 8.
 
+As built in phase 7: **Report** in the side panel builds a replay (`buildReplay` in `devtools-core`, format
+`"replay": 1`) from the tab's address and title, the site's packs and setup (situations, the state shown, chaos and
+its seed, resolved bases), the runtime's traffic log, the page's errors (`inject.js` keeps uncaught errors, unhandled
+rejections and `console.error`, read with `scripting.executeScript`) and a screenshot (`captureVisibleTab`, only when the
+tab is the active one, so in practice when the panel was opened from its toolbar icon). Redaction runs before the
+review: credential headers, sensitive query parameters and JSON fields by name (a default list plus names given),
+e-mail addresses and tokens in any text; the review lists names and places, never values. The screenshot is kept as
+it is and can be left out. Saving writes `.oarm-replay.json`, HAR or Markdown through a download; nothing is uploaded.
+**Open a replay** (a replay or a HAR file) becomes one pack, id `replay`: "Answers as recorded" (the real API's answers,
+the last per method, address and query), then copies of the situations that were on, then the state shown, with the
+replay's chaos; addresses under the main pack's API are `{base}/…` so a developer points them at their own server. The
+DevTools panel exports the page's current rules as a Playwright test (`installOpenApiMocks`, which gained a per-endpoint
+`baseUrl`), `mockEndpoint` providers or a pack, and adds a rule from a cURL command. The contract test runs the
+Playwright plan in a browser without the extension and compares status, content type and body with what the extension
+served. Not built: v1 scenario JSON import (moved to phase 8 with the v1 migration), fields marked sensitive in a pack,
+and running the exported spec file itself in CI (the e2e checks the plan it is printed from).
+
 ### Concepts in plain language
 
 | Concept | Who sees it | What it is |

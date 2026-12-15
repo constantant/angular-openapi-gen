@@ -138,6 +138,10 @@
 
     @if (store.packs(); as state) {
       <app-chaos-control [setting]="state.setup.chaos" />
+      <section class="share" data-testid="share">
+        <app-report />
+        <app-open-replay (openedPack)="pick($event)" />
+      </section>
     }
 
     <footer>

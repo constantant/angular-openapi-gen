@@ -11,7 +11,7 @@ import {
   type PanelRequest,
   type ShellMessage,
 } from '@angular-openapi-gen/devtools-core';
-import { addPack, allOff, compileFor, packsState, readSettings, removePack, setBase, setChaos, setDemo, setPreview, setSituation } from './packs';
+import { addPack, allOff, compileFor, openReplay, packsState, readSettings, removePack, setBase, setChaos, setDemo, setPreview, setSituation } from './packs';
 import { disableSite, enableSite, siteState } from './sites';
 
 interface Page {
@@ -42,6 +42,7 @@ const REQUEST_FIELDS: Record<PanelRequest['type'], Record<string, 'string' | 'bo
   'set-demo': { origin: 'string', enabled: 'boolean' },
   'set-preview': { origin: 'string', preview: 'any' },
   'set-chaos': { origin: 'string', chaos: 'any' },
+  'open-replay': { origin: 'string', replay: 'any' },
 };
 
 function isPanelRequest(message: unknown): message is PanelRequest {
@@ -139,6 +140,10 @@ async function handle(request: PanelRequest, tabId: number, port: chrome.runtime
     case 'set-chaos':
       await setChaos(request.origin, request.chaos);
       await refresh(request.origin);
+      break;
+    case 'open-replay':
+      await openReplay(request.origin, request.replay);
+      await refresh();
       break;
   }
   panelOrigins.set(port, request.origin);

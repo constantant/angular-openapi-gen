@@ -26,8 +26,19 @@ published. The service worker, the page script and the panels all use it; it is 
   title. The DevTools panel and the side panel's state gallery offer them.
 - A site setup's `preview` (one endpoint's answer, the state gallery; compiled last as situation `preview`, so it
   wins) and `chaos` (`CHAOS_LEVELS` light / heavy plus a seed → the runtime's `MockChaos`, on the packs' addresses).
+- `buildReplay(input, options?)` / `parseReplay(json)` / `replayToPack(replay)` / `replayMarkdown(replay)` /
+  `replayPageUrl`: a report's replay file (`"replay": 1`: page, packs and setup, bases, traffic, page errors,
+  screenshot, what was redacted), checked when read, turned into the replay pack and what to switch on, or summed up
+  for a ticket.
+- `Redactor` / `redactTraffic` / `summarizeRedactions`: secrets and personal data out of traffic, addresses and texts
+  (`SENSITIVE_HEADERS`, `SENSITIVE_NAMES`, e-mail addresses and tokens by their look, plus names you add).
+- `toHar(traffic)` / `harToReplay(har)`: HAR 1.2 out (each entry says what answered it) and in (API calls only).
+- `parseCurl(command)`: method, URL, headers and body of a cURL command.
+- `endpointsFromRules(rules)` / `playwrightPlan` / `toPlaywrightSpec` / `toVitestSnippet` / `toPack`: what a page runs,
+  written as a Playwright test, `mockEndpoint` providers or a pack. The v2 e2e checks that the Playwright plan answers
+  byte for byte as the extension did.
 - `shell-messages.ts`: the extension's own messages — panel requests (`get-site`, `enable-site`, `add-pack`,
-  `set-situation`, `set-base`, `all-off`, `set-demo`, `set-preview`, `set-chaos`, …), the service worker's notices, what a page is told to
+  `set-situation`, `set-base`, `all-off`, `set-demo`, `set-preview`, `set-chaos`, `open-replay`, …), the service worker's notices, what a page is told to
   apply, port names and `sitePattern(origin)`.
 - `extensionConnection(tabId)` / `loopbackConnection(channel)`: a panel's link to a tab's runtime (a protocol client)
   and to the service worker, over a port that reconnects when the worker sleeps. Used by the side panel

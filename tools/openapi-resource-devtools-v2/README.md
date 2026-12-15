@@ -61,6 +61,19 @@ states explain the next step in plain words; all texts are in `apps/devtools-pan
   changes without a reload: the runtime reloads the app's live requests. **Edit** opens the shown answer in a form
   (made from the pack's schema), **Show this** shows the edited one, **Stop** goes back to the situations. The state
   shown wins over situations and stays until stopped or All off.
+- **Report what you see**: collects the page's address and title, what is mocked (packs, situations, the state
+  shown, chaos with its run), every request with its answer (the traffic log), the page's errors (uncaught errors,
+  rejected promises, `console.error`, kept by `inject.js`) and a screenshot (only when the panel was opened from the
+  page's tab, which grants `activeTab`). Before anything is saved, credential headers (`Authorization`, `Cookie`, API
+  keys), sensitive query parameters and JSON fields (passwords, tokens, e-mail addresses, phone numbers, card
+  numbers, …) and e-mail addresses and tokens in any text are replaced with `[redacted]`; the panel lists what was
+  taken out (names, never values). Save a **replay file** (`.oarm-replay.json`), a **HAR** file or a **Markdown
+  summary** for the ticket. Nothing is uploaded.
+- **Open a replay…**: a replay file, or a HAR file from any browser's Network panel. It becomes the pack "Replay: …"
+  (opening another one replaces it) and switches on: the real API's answers as recorded ("Answers as recorded"),
+  then the situations that were on, then the state shown, with the same chaos run. "Go to the reported page" opens
+  the same path on this site. Addresses under the main pack's API use `{base}`, so on another server (a developer's
+  own) set where the API is, as for any pack.
 - **Chaos**: Off, Light (5% fail with 503, 2% network errors, 0.2–1.5 s latency) or Heavy (20% fail, 5% network
   errors, 5% time out, 0.5–4 s). It applies to the pack's API addresses only. Every run has a number ("Run N"): a
   reload replays the same failures in the same order; **New run** rolls a new one. The page's pill says "· chaos".
@@ -87,6 +100,12 @@ a banner says when requests are waiting for an answer.
   answer (one click: it is applied and answered), Network error, Timeout, Break,
   Real API (an app's rule: its own answer), catch every request, or remove one this panel or a pack added. **Add a
   breakpoint** holds every request to a URL pattern (`*` one path segment, `**` any number), for one method or all.
+- **Export** (Rules): what the page is answered with now, as a **Playwright test** (`installOpenApiMocks` with the same
+  answers, cases and answers in turn; it opens the page and leaves the checks to you), a **component test**
+  (`mockEndpoint` per endpoint of a generated lib) or a **pack file**. Rules that hold requests (breakpoints) or that the
+  app decides per request are left out, and the panel lists them. Open a replay first to export what a tester saw.
+- **Add from cURL** (Rules): paste a command ("Copy as cURL"); it adds a rule for its method and path, which reaches the
+  real API until you set an answer.
 - **Situations**: the side panel, inside DevTools.
 
 It runs in three modes:

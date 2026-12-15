@@ -4,6 +4,7 @@ import type {
   TrafficEntry,
 } from '@constantant/openapi-resource-mocks/runtime';
 import { PANEL_CONTEXT } from '../panel-context';
+import { SAVE_FILE } from '../save-file';
 import {
   emptySnapshot,
   fakeShell,
@@ -18,6 +19,7 @@ describe('DevtoolsPanel', () => {
   let shell: FakeShell;
   let fixture: ComponentFixture<DevtoolsPanel>;
   let el: HTMLElement;
+  let saved: Array<{ name: string; content: string }> = [];
 
   const flush = () => new Promise((resolve) => setTimeout(resolve));
   const render = async (): Promise<void> => {
@@ -49,11 +51,17 @@ describe('DevtoolsPanel', () => {
     snapshot: Partial<RuntimeSnapshot> = {},
   ): Promise<void> => {
     shell = fakeShell(`${ORIGIN}/cart`);
+    saved = [];
     TestBed.configureTestingModule({
       imports: [DevtoolsPanel],
       providers: [
         ...shell.providers,
         { provide: PANEL_CONTEXT, useValue: { surface: 'devtools', tabId: 7 } },
+        {
+          provide: SAVE_FILE,
+          useValue: (name: string, content: string) =>
+            saved.push({ name, content }),
+        },
       ],
     });
     fixture = TestBed.createComponent(DevtoolsPanel);
@@ -237,5 +245,82 @@ describe('DevtoolsPanel', () => {
         behavior: { break: true },
       },
     });
+  });
+
+  it('exports what the page is answered with as a Playwright test, a component test and a pack', async () => {
+    const rule = (key: string, behavior: unknown) => ({
+      id: `r-${key}`,
+      key,
+      source: 'tool',
+      rule: {
+        method: 'get',
+        baseUrl: `${ORIGIN}/api`,
+        path: `/${key.toLowerCase()}`,
+      },
+      behavior,
+      overridden: false,
+      dynamic: false,
+      catchMode: false,
+      state: { status: 'idle', requestCount: 0 },
+      held: [],
+    });
+    await open({
+      rules: [
+        rule('CART', { value: { items: [] } }),
+        rule('PAY', { break: true }),
+        rule('REAL', undefined),
+      ] as unknown as RuntimeSnapshot['rules'],
+    });
+    await click('[data-testid="tab-rules"]');
+    await click('[data-action="export-playwright"]');
+    // What an export cannot write down is listed with it.
+    expect(testId('export-skipped')?.textContent).toContain(
+      'PAY: holds requests for someone to answer',
+    );
+    await click('[data-action="export-vitest"]');
+    await click('[data-action="export-pack"]');
+    expect(testId('export-skipped')).toBeNull();
+    expect(saved.map((f) => f.name)).toEqual([
+      'cart.spec.ts',
+      'cart.mocks.ts',
+      'cart.pack.json',
+    ]);
+    expect(saved[0].content).toContain('installOpenApiMocks(page, {');
+    expect(saved[0].content).toContain(`await page.goto('/cart');`);
+    expect(saved[1].content).toContain('mockEndpoint(CART_MOCK, {');
+    expect(JSON.parse(saved[2].content).situations[0].rules).toHaveLength(2);
+  });
+
+  it('adds a rule from a cURL command', async () => {
+    await open();
+    await click('[data-testid="tab-rules"]');
+    await click('[data-testid="add-curl"]');
+    const input = testId('curl-input') as HTMLTextAreaElement;
+    input.value = `curl 'https://api.shop.test/v1/orders?page=2' -H 'accept: application/json'`;
+    input.dispatchEvent(new Event('input'));
+    await render();
+    await click('[data-action="add-curl"]');
+    expect(last(shell.commands)).toEqual({
+      type: 'register',
+      endpoint: {
+        key: 'GET api.shop.test/v1/orders',
+        rule: {
+          method: 'GET',
+          baseUrl: 'https://api.shop.test',
+          path: '/v1/orders',
+        },
+      },
+    });
+    expect(testId('curl-form')).toBeNull();
+
+    await click('[data-testid="add-curl"]');
+    const again = testId('curl-input') as HTMLTextAreaElement;
+    again.value = 'wget https://x';
+    again.dispatchEvent(new Event('input'));
+    await render();
+    await click('[data-action="add-curl"]');
+    expect(testId('error')?.textContent).toContain(
+      'This is not a cURL command',
+    );
   });
 });

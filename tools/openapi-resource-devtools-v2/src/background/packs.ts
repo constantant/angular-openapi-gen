@@ -3,7 +3,10 @@
 import {
   compileSituations,
   parsePack,
+  parseReplay,
+  replayToPack,
   resolveBase,
+  REPLAY_PACK_ID,
   type ChaosSetting,
   type CompiledSituations,
   type Pack,
@@ -117,6 +120,23 @@ export function setChaos(origin: string, chaos: ChaosSetting | null): Promise<vo
     const setup = setupOf(setups, origin);
     if (chaos) setup.chaos = chaos;
     else delete setup.chaos;
+  });
+}
+
+/**
+ * Recreates a replay on a site: it becomes the replay pack (replacing the last one opened), and its situations,
+ * chaos included, replace what the site had on. A base typed in for an earlier replay is dropped.
+ */
+export function openReplay(origin: string, input: unknown): Promise<void> {
+  const { pack, setup } = replayToPack(parseReplay(input)); // throws a readable ReplayError before anything is written
+  return update(({ packs, setups }) => {
+    packs[REPLAY_PACK_ID] = pack;
+    const site = setupOf(setups, origin);
+    site.active = setup.active;
+    delete site.preview;
+    if (setup.chaos) site.chaos = setup.chaos;
+    else delete site.chaos;
+    if (site.bases) delete site.bases[REPLAY_PACK_ID];
   });
 }
 

@@ -133,3 +133,33 @@ textarea {
 .warning {
   color: var(--error-fg);
 }
+
+.export {
+  position: relative;
+  margin-left: auto;
+}
+.export summary {
+  cursor: pointer;
+}
+.export .menu {
+  position: absolute;
+  right: 0;
+  z-index: 2;
+  display: grid;
+  gap: 6px;
+  min-width: 220px;
+  max-width: 360px;
+  padding: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.export .menu p,
+.export .menu ul {
+  margin: 0;
+}
+.curl textarea {
+  flex: 1;
+  min-width: 0;
+  font-family: monospace;
+}

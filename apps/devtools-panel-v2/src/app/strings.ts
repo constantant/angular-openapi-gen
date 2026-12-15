@@ -205,4 +205,57 @@ export const S = {
         : kind === 'timeout'
           ? 'Chaos: never answered'
           : 'Chaos: no response',
+
+  // Report (side panel): testers → developers.
+  report: 'Report what you see',
+  reportHint:
+    'Save a file that recreates this page’s state for a developer: what is mocked, every request and its answer.',
+  reportTitle: 'What went wrong?',
+  reportTitlePlaceholder: 'A short title',
+  reportNote: 'Details (optional)',
+  reportNotePlaceholder: 'What you did, what you expected, what happened',
+  reportCollecting: 'Collecting…',
+  reportContents: (requests: number, errors: number, situations: number) =>
+    `${requests === 1 ? '1 request' : `${requests} requests`}, ` +
+    `${errors === 1 ? '1 page error' : `${errors} page errors`}, ` +
+    (situations === 1 ? '1 situation on' : `${situations} situations on`),
+  reportRedacted: 'Taken out before saving',
+  reportNothingRedacted:
+    'Nothing looked like a password, token or personal data.',
+  reportRedaction: (name: string, where: string, count: number) =>
+    `${name} (${where})${count > 1 ? ` ×${count}` : ''}`,
+  reportScreenshot: 'Include a screenshot',
+  reportNoScreenshot:
+    'No screenshot: open this panel from the toolbar icon on the page’s tab to add one.',
+  reportScreenshotHint:
+    'Check it: a screenshot is saved as it is, personal data included.',
+  saveReplay: 'Save replay file',
+  saveHar: 'HAR',
+  saveSummary: 'Summary (Markdown)',
+  reportSaved: (file: string) => `Saved ${file}.`,
+
+  // Open a replay (side panel): developers, support.
+  openReplay: 'Open a replay…',
+  openReplayHint:
+    'A replay file from a report, or a HAR file from a browser’s Network panel.',
+  replayOpened: (title: string) => `Showing the replay “${title}”.`,
+  goToReportedPage: 'Go to the reported page',
+  notAReplay: (reason: string) => `This file cannot be opened: ${reason}`,
+
+  // Export (developers' panel).
+  exportTitle: 'Export',
+  exportHint: 'Write what the page is answered with now as a test or a pack.',
+  exportPlaywright: 'Playwright test',
+  exportVitest: 'Component test (Vitest)',
+  exportPack: 'Pack file',
+  exportNothing: 'Nothing is mocked: there is nothing to export.',
+  exportSkipped: (n: number) =>
+    n === 1 ? '1 rule was left out:' : `${n} rules were left out:`,
+
+  // Import (developers' panel).
+  fromCurl: 'Add from cURL',
+  curlLabel: 'cURL command',
+  curlPlaceholder:
+    'Paste a command, e.g. from “Copy as cURL” in the Network panel',
+  curlAdd: 'Add rule',
 } as const;
