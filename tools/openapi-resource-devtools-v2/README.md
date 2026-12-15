@@ -55,6 +55,16 @@ pack (a picker when there are several, with a note when situations are on in ano
 situations as switches by group with a search; then adding a pack, demo mode and "Turn off on this site". Empty
 states explain the next step in plain words; all texts are in `apps/devtools-panel-v2/src/app/strings.ts`.
 
+- **State gallery**: pick an endpoint of the pack and step through its states with ‹ ›: the pack's situations for it
+  (example data, empty list, each error, slow), Loading, and edge cases of the example (empty, one or 100 items, very
+  long, right-to-left and emoji text, optional fields left out, nulls, number limits, each enum value). The open page
+  changes without a reload: the runtime reloads the app's live requests. **Edit** opens the shown answer in a form
+  (made from the pack's schema), **Show this** shows the edited one, **Stop** goes back to the situations. The state
+  shown wins over situations and stays until stopped or All off.
+- **Chaos**: Off, Light (5% fail with 503, 2% network errors, 0.2–1.5 s latency) or Heavy (20% fail, 5% network
+  errors, 5% time out, 0.5–4 s). It applies to the pack's API addresses only. Every run has a number ("Run N"): a
+  reload replays the same failures in the same order; **New run** rolls a new one. The page's pill says "· chaos".
+
 ## The DevTools panel
 
 For developers, in their words. The top bar shows the site (with Allow / Turn off) and whether a page is connected;
@@ -69,10 +79,12 @@ a banner says when requests are waiting for an answer.
 
   A request that matched a rule changes that rule; any other gets a new rule for its method, host and path (key
   `GET api.shop.test/v1/cart`). The panel then shows the rule.
-- **A waiting request** opens in an editor: Respond (status, delay, JSON body), Fail, Continue to server, or Drop (a
-  network error).
+- **A waiting request** opens in an editor: Respond (status, delay, body), Fail, Continue to server, or Drop (a
+  network error). Bodies are a form, made from the pack's response schema when the endpoint is in a pack, else from
+  the value; a JSON tab edits the text. The choice is remembered. A traffic row hit by chaos is marked.
 - **Rules**: every endpoint the page has (from the app, a pack or this panel), what it answers, catch mode, held
-  requests, request count. Pick one to Respond / Fail (typed JSON, status, delay), Network error, Timeout, Break,
+  requests, request count. Pick one to Respond / Fail (form or JSON, status, delay), or an **edge case** of its
+  answer (one click: it is applied and answered), Network error, Timeout, Break,
   Real API (an app's rule: its own answer), catch every request, or remove one this panel or a pack added. **Add a
   breakpoint** holds every request to a URL pattern (`*` one path segment, `**` any number), for one method or all.
 - **Situations**: the side panel, inside DevTools.
@@ -84,8 +96,8 @@ It runs in three modes:
 - `app/app.html?surface=devtools&loopback=NAME`: no extension at all; talks over a `BroadcastChannel` to a page of the
   same origin that runs the runtime (`e2e/fixtures/loopback.html`). Handy for working on the panel without DevTools.
 
-Not yet: importing a spec, generating or validating a body against its schema, AI and a code editor (v1 has them;
-they are phase 8, Contract), and keeping a panel-made rule across reloads.
+Not yet: importing a spec, validating a body against its schema, AI and a code editor (v1 has them; they are phase
+8, Contract), and keeping a panel-made rule across reloads.
 
 ## Build, load, test
 

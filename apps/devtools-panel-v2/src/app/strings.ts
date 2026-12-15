@@ -148,4 +148,61 @@ export const S = {
   appDefault: 'App’s own',
   catchMode: 'Catch every request',
   removeRule: 'Remove rule',
+
+  // Value editor (everyone): a form made from the schema, or JSON.
+  editAs: 'Edit as',
+  form: 'Form',
+  json: 'JSON',
+  noSchema: 'Form from the data',
+  noSchemaHint: 'No spec for this answer: the form follows the data itself.',
+  formRoot: 'Answer',
+  emptyValue: 'Empty (null)',
+  removeField: (name: string) => `Remove ${name}`,
+  addRow: '＋ Add a row',
+  duplicateRow: 'Duplicate row',
+  removeRow: 'Remove row',
+  emptyList: 'No rows.',
+
+  // Edge cases (developers' panel).
+  edgeCases: 'Edge cases',
+  edgeCasesHint:
+    'Variants of this answer the screen should survive. One click answers with it.',
+  noEdgeCases: 'Nothing to vary in this answer.',
+
+  // State gallery (side panel).
+  galleryTitle: 'Step through states',
+  galleryText:
+    'Show one part of the page in each of its states, one after the other, without reloading.',
+  galleryEmpty: 'This pack has no states to step through.',
+  galleryEndpoint: 'Part of the app',
+  previousState: 'Previous state',
+  nextState: 'Next state',
+  stateOf: (n: number, total: number, title: string) =>
+    `${n} of ${total}: ${title}`,
+  statesCount: (n: number) => `${n} states: press › to start`,
+  loadingState: 'Loading',
+  editedState: 'edited',
+  editState: 'Edit what it shows',
+  showEdited: 'Show this',
+  stopGallery: 'Stop',
+
+  // Chaos (side panel).
+  chaosTitle: 'Unreliable network',
+  chaosText:
+    'Some requests fail or slow down at random, as on a bad connection.',
+  chaosOff: 'Off',
+  chaosLight: 'A little',
+  chaosHeavy: 'A lot',
+  chaosRun: (seed: number) => `Run ${seed}`,
+  chaosNewRun: 'New run',
+  chaosNewRunHint:
+    'Other requests fail. The same run number repeats the same failures.',
+  chaosFate: (kind: string, delayMs?: number) =>
+    kind === 'latency'
+      ? `Chaos: slowed down ${delayMs ?? 0} ms`
+      : kind === 'failure'
+        ? 'Chaos: failed with 503'
+        : kind === 'timeout'
+          ? 'Chaos: never answered'
+          : 'Chaos: no response',
 } as const;

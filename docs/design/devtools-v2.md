@@ -144,6 +144,19 @@ continue to server, drop). Breakpoints are rules with `{ break: true }` on a URL
 textarea; spec import, schema validation and generation, AI and CodeMirror are deferred to phase 8 (Contract). Rules
 made here are not saved.
 
+As built in phase 6: packs carry the response schemas of their operations (`operations.<operationId>.responses`, with
+`components.schemas` as the `$ref` root; `--emitPack` writes only the components used). Every body editor (a rule, a
+held request, the gallery) is a form made from that schema, or from the value when there is none, with a JSON tab;
+the mode is remembered. Edge cases are computed from the value and schema (`edgeCases` in `devtools-core`): empty,
+one and 100-item lists, long, RTL and emoji text within `maxLength`, optional fields left out, nulls, number limits,
+each enum value. The state gallery (side panel) shows one endpoint's states in turn as a *preview* the site setup
+keeps (compiled last, so it wins over situations, and switched live: the runtime reloads the page's live resources
+when an answer changes, no page reload). It lists the pack's single-rule situations for that endpoint, Loading, and
+the edge cases of its example; an edited state can be shown too. Chaos is a site setting (off / light / heavy, plus a
+seed shown as "Run N"); the runtime rolls a seeded random per request on the pack's API addresses (503, network error,
+timeout, latency), so a reload replays the same run. All off clears the preview and chaos. Not built: screenshots in
+the gallery, saving an edited state as a situation, and chaos per group; CodeMirror stays deferred to phase 8.
+
 ### Concepts in plain language
 
 | Concept | Who sees it | What it is |

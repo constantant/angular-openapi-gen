@@ -173,6 +173,46 @@ test('the situations of the pack drive the production build', async () => {
   expect(realFinds).toBe(before);
 });
 
+test('a PO demos the pets page: the state gallery steps through four states live, without a reload', async () => {
+  let navigations = 0;
+  app.on('framenavigated', (frame) => {
+    if (frame === app.mainFrame()) navigations++;
+  });
+  const before = realFinds;
+  await panel.getByTestId('demo').check();
+  await expect(app.locator('oarm-mocked-indicator .pill')).toHaveClass(/demo/);
+
+  const gallery = panel.getByTestId('gallery');
+  await gallery
+    .getByTestId('gallery-endpoint')
+    .selectOption('FIND_PETS_BY_STATUS');
+  const state = gallery.getByTestId('gallery-state');
+  const next = gallery.getByTestId('gallery-next');
+
+  await next.click();
+  await expect(state).toContainText('Example data');
+  await expect(app.getByText('doggie')).toBeVisible();
+  await next.click();
+  await expect(state).toContainText('Empty list');
+  await expect(app.getByText('No pets with status "available".')).toBeVisible();
+  await next.click();
+  await expect(state).toContainText('Fails with 400');
+  await expect(app.getByText('Request failed (HTTP 400).')).toBeVisible();
+  // On to "Loading", past the 401 and the slow answer.
+  await next.click();
+  await expect(state).toContainText('Session expired (401)');
+  await next.click();
+  await expect(state).toContainText('Slow (3 s)');
+  await next.click();
+  await expect(state).toContainText('Loading');
+  await expect(app.locator('mat-progress-bar')).toBeVisible();
+
+  expect(navigations).toBe(0);
+  expect(realFinds).toBe(before);
+  await gallery.getByTestId('gallery-stop').click();
+  await panel.getByTestId('demo').uncheck();
+});
+
 test('"All off" in the side panel gives the app its real API back', async () => {
   await panel.getByTestId('all-off').click();
   await expect(panel.getByTestId('mocked')).toHaveText(

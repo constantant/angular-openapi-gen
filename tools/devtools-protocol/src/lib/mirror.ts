@@ -37,6 +37,7 @@ export function applyDelta(snapshot: RuntimeSnapshot, delta: RuntimeDelta): Runt
       next.holding = delta.holding;
       next.observed = delta.observing ? (snapshot.observed || []) : false;
       next.traffic = delta.recording ? (snapshot.traffic || []) : false;
+      next.chaos = delta.chaos;
       break;
     case 'observed':
       next.observed = [...(snapshot.observed || []), delta.request];

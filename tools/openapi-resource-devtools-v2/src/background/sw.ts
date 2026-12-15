@@ -11,7 +11,7 @@ import {
   type PanelRequest,
   type ShellMessage,
 } from '@angular-openapi-gen/devtools-core';
-import { addPack, allOff, compileFor, packsState, readSettings, removePack, setBase, setDemo, setSituation } from './packs';
+import { addPack, allOff, compileFor, packsState, readSettings, removePack, setBase, setChaos, setDemo, setPreview, setSituation } from './packs';
 import { disableSite, enableSite, siteState } from './sites';
 
 interface Page {
@@ -40,6 +40,8 @@ const REQUEST_FIELDS: Record<PanelRequest['type'], Record<string, 'string' | 'bo
   'set-base': { origin: 'string', packId: 'string', base: 'string' },
   'all-off': { origin: 'string' },
   'set-demo': { origin: 'string', enabled: 'boolean' },
+  'set-preview': { origin: 'string', preview: 'any' },
+  'set-chaos': { origin: 'string', chaos: 'any' },
 };
 
 function isPanelRequest(message: unknown): message is PanelRequest {
@@ -47,7 +49,17 @@ function isPanelRequest(message: unknown): message is PanelRequest {
   const fields = REQUEST_FIELDS[(message as { type?: string }).type as PanelRequest['type']];
   if (!fields) return false;
   const value = message as Record<string, unknown>;
-  return Object.entries(fields).every(([name, type]) => (type === 'any' ? name in value : typeof value[name] === type));
+  if (!Object.entries(fields).every(([name, type]) => (type === 'any' ? name in value : typeof value[name] === type))) return false;
+  const isObject = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+  if (value['type'] === 'set-preview' && value['preview'] !== null) {
+    const preview = value['preview'];
+    return isObject(preview) && ['packId', 'key', 'title'].every((name) => typeof preview[name] === 'string') && isObject(preview['action']);
+  }
+  if (value['type'] === 'set-chaos' && value['chaos'] !== null) {
+    const chaos = value['chaos'];
+    return isObject(chaos) && (chaos['level'] === 'light' || chaos['level'] === 'heavy') && Number.isFinite(chaos['seed']);
+  }
+  return true;
 }
 
 /** Sends a page what to mock, and shows on the toolbar icon how many situations are on for its tab. */
@@ -60,6 +72,7 @@ async function applyTo(tabId: number): Promise<void> {
     endpoints: compiled.endpoints,
     situations: compiled.situations,
     demo: settings.demo === true,
+    ...(compiled.chaos ? { chaos: compiled.chaos } : {}),
   };
   try {
     page.port.postMessage({ kind: 'shell', message });
@@ -118,6 +131,14 @@ async function handle(request: PanelRequest, tabId: number, port: chrome.runtime
     case 'set-demo':
       await setDemo(request.enabled);
       await refresh();
+      break;
+    case 'set-preview':
+      await setPreview(request.origin, request.preview);
+      await refresh(request.origin);
+      break;
+    case 'set-chaos':
+      await setChaos(request.origin, request.chaos);
+      await refresh(request.origin);
       break;
   }
   panelOrigins.set(port, request.origin);

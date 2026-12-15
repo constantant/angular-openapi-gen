@@ -1,0 +1,52 @@
+:host {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+
+  button {
+    padding: 1px 8px;
+    border-radius: 4px;
+
+    &[aria-selected='true'] {
+      background: var(--selected);
+      font-weight: 600;
+    }
+  }
+
+  .muted {
+    margin-left: auto;
+    font-size: 11px;
+  }
+}
+
+.form {
+  max-height: 360px;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font:
+    12px/1.4 ui-monospace,
+    monospace;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.warning {
+  margin: 0;
+  color: var(--error-fg);
+}

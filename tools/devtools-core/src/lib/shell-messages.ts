@@ -1,7 +1,7 @@
 import type { ClientMessage, RuntimeMessage } from '@angular-openapi-gen/devtools-protocol';
-import type { CompiledSituations, ResolvedBase, SiteSetup } from './compile';
+import type { ChaosSetting, CompiledSituations, Preview, ResolvedBase, SiteSetup } from './compile';
 import type { Pack } from './pack';
-import type { ConfiguredEndpoint } from '@constantant/openapi-resource-mocks/runtime';
+import type { ConfiguredEndpoint, MockChaos } from '@constantant/openapi-resource-mocks/runtime';
 
 /**
  * Every message on the extension's ports is either a protocol message, relayed between the runtime in the page and
@@ -28,7 +28,11 @@ export type PanelRequest =
   /** Every situation of the site off. */
   | { type: 'all-off'; origin: string }
   /** Demo mode, for every site: the page indicator shrinks to a dot (the toolbar count stays). */
-  | { type: 'set-demo'; origin: string; enabled: boolean };
+  | { type: 'set-demo'; origin: string; enabled: boolean }
+  /** Show one endpoint in a picked state (the state gallery, an edited value), or stop (`null`). */
+  | { type: 'set-preview'; origin: string; preview: Preview | null }
+  /** Chaos on the site's API, or off (`null`). */
+  | { type: 'set-chaos'; origin: string; chaos: ChaosSetting | null };
 
 /** From the service worker to a panel. */
 export type PanelNotice =
@@ -60,6 +64,7 @@ export type PageShellMessage =
       situations: CompiledSituations['situations'];
       /** Demo mode: the indicator is a dot. */
       demo: boolean;
+      chaos?: MockChaos;
     }
   /** "All off" on the page's indicator. */
   | { type: 'all-off' };

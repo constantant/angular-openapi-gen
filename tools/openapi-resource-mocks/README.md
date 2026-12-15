@@ -541,7 +541,7 @@ teardown.
 | Member | Description |
 |--------|-------------|
 | `register(key, rule, registration?)` | Add an endpoint; returns an unregister function. `rule` is `{ method, baseUrl, path }`. `path` is a template (`/pets/{id}`) and may use wildcards, which are not path parameters: `*` for one segment, `**` for any number (`/orders/*`, `/admin/**`); `method: '*'` matches every method. More literal segments win, then an exact method over `*`, then the later registration |
-| `configureEndpoint(endpoint)` | Register one endpoint of an outside tool, as `configure()` does, without releasing `hold()` |
+| `configureEndpoint(endpoint)` | Register one endpoint of an outside tool, as `configure()` does, without releasing `hold()`. A changed answer reaches the open page as `setBehavior` does (held requests get it, live `httpResource`s reload); removing the endpoint reloads them too |
 | `unregister(key)` | Remove an endpoint |
 | `controls(key)` | The endpoint's `WindowMockEntry`, `undefined` when it is not registered |
 | `setBehavior(key, behavior?)` | Any behavior with every field (`status`, `headers`, `delay`, `progress`), or `MockCases` (an answer per request); `undefined` resets it |
@@ -554,8 +554,9 @@ teardown.
 | `ruleId(key)` | The endpoint's rule ID: generated (`rule-1`, …) or the `id` a tool passed to `configure()`, and kept for as long as the runtime has the endpoint, re-registration included |
 | `recordTraffic()` / `trafficRecords()` | Start keeping, and read, a log of every request the transports see (`TrafficEntry`, the last `MAX_TRAFFIC` = 500): method, absolute URL, the rule it matched, how it ended (`pending`, `held`, `mocked`, `refused`, `real`, `network-error`, `aborted`), status, duration, request headers and body, and the response's JSON or text body (≤ 256 KB). Off unless called; the DevTools panel's Traffic tab |
 | `realFailed(request, error)` | Called by the transports when a real request fails without a response (an `AbortError` is `aborted`, anything else `network-error`) |
-| `snapshot()` | Everything at once, structured-cloneable (`RuntimeSnapshot`): each endpoint's ID, key, source (`'app'` / `'tool'`), rule, meta, behavior, catch mode, state and held requests, plus catch modes, strict mode, hold, observed and unmatched requests, and the traffic log (`false` when not recording) |
-| `subscribe(listener)` | Every change from now on, synchronously and numbered by `seq` (`RuntimeDelta`): `rule-upserted`, `rule-removed`, `event` (with the endpoint's state), `state`, `catch-mode`, `settings` (with `recording`), `observed`, `unmatched`, `traffic` (an entry, sent again each time it changes). Returns an unsubscribe function |
+| `setChaos(chaos?)` | Random trouble from a seed (`MockChaos`: `seed`, `failureRate` → a 503, `networkErrorRate`, `timeoutRate` (never answered), `latency` ms or `[min, max]`, `urls` prefixes it is limited to). Each request rolls the same way for the same seed, also when `hold()` released it, so a reload replays the run; a mocked answer is delayed or replaced too. `undefined` turns it off. The traffic log marks what it did (`TrafficEntry.chaos`). `seededRandom(seed)` is exported |
+| `snapshot()` | Everything at once, structured-cloneable (`RuntimeSnapshot`): each endpoint's ID, key, source (`'app'` / `'tool'`), rule, meta, behavior, catch mode, state and held requests, plus catch modes, strict mode, hold, chaos, observed and unmatched requests, and the traffic log (`false` when not recording) |
+| `subscribe(listener)` | Every change from now on, synchronously and numbered by `seq` (`RuntimeDelta`): `rule-upserted`, `rule-removed`, `event` (with the endpoint's state), `state`, `catch-mode`, `settings` (with `recording` and `chaos`), `observed`, `unmatched`, `traffic` (an entry, sent again each time it changes). Returns an unsubscribe function |
 
 A tool that forwards them (a DevTools extension, a test harness) follows the runtime without missing
 a change by sending the deltas from the moment it subscribes, then the snapshot. The receiving side

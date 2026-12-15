@@ -1,0 +1,101 @@
+<section
+  class="gallery"
+  data-testid="gallery"
+  [attr.aria-label]="S.galleryTitle"
+>
+  <h2>{{ S.galleryTitle }}</h2>
+  <p class="muted">{{ S.galleryText }}</p>
+  @if (endpoints().length === 0) {
+    <p class="muted" data-testid="gallery-empty">{{ S.galleryEmpty }}</p>
+  } @else {
+    <label for="gallery-endpoint" class="visually-hidden">{{
+      S.galleryEndpoint
+    }}</label>
+    <select
+      id="gallery-endpoint"
+      data-testid="gallery-endpoint"
+      [value]="key()"
+      (change)="pickEndpoint($any($event.target).value)"
+    >
+      @for (endpoint of endpoints(); track endpoint.key) {
+        <option [value]="endpoint.key" [selected]="endpoint.key === key()">
+          {{ endpoint.label }}
+        </option>
+      }
+    </select>
+    @if (endpoint(); as endpoint) {
+      <div class="stepper">
+        <button
+          type="button"
+          data-testid="gallery-prev"
+          [attr.aria-label]="S.previousState"
+          (click)="step(-1)"
+        >
+          ‹
+        </button>
+        <span class="state" data-testid="gallery-state" aria-live="polite">
+          @if (index() >= 0) {
+            {{
+              S.stateOf(
+                index() + 1,
+                endpoint.states.length,
+                endpoint.states[index()].title
+              )
+            }}
+          } @else if (showing(); as shown) {
+            {{ shown.title }}
+          } @else {
+            {{ S.statesCount(endpoint.states.length) }}
+          }
+        </span>
+        <button
+          type="button"
+          class="primary"
+          data-testid="gallery-next"
+          [attr.aria-label]="S.nextState"
+          (click)="step(1)"
+        >
+          ›
+        </button>
+      </div>
+      <div class="actions">
+        <button
+          type="button"
+          class="quiet"
+          data-testid="gallery-edit"
+          [attr.aria-expanded]="editing()"
+          (click)="editing.set(!editing())"
+        >
+          {{ S.editState }}
+        </button>
+        @if (showing()) {
+          <button
+            type="button"
+            class="quiet"
+            data-testid="gallery-stop"
+            (click)="stop()"
+          >
+            {{ S.stopGallery }}
+          </button>
+        }
+      </div>
+      @if (editing()) {
+        <app-value-editor
+          testId="gallery-value"
+          [rows]="8"
+          [(value)]="edited"
+          [(error)]="editError"
+          [schema]="schema()"
+        />
+        <button
+          type="button"
+          class="primary"
+          data-testid="gallery-show-edited"
+          (click)="showEdited()"
+        >
+          {{ S.showEdited }}
+        </button>
+      }
+    }
+  }
+</section>

@@ -57,6 +57,11 @@
         [class.selected]="entry.id === selectedId()"
         [attr.data-traffic-id]="entry.id"
         [attr.data-outcome]="entry.outcome"
+        [attr.data-chaos]="entry.chaos?.kind"
+        [class.chaos]="!!entry.chaos"
+        [title]="
+          entry.chaos ? S.chaosFate(entry.chaos.kind, entry.chaos.delayMs) : ''
+        "
         (click)="select(entry)"
         (keydown.enter)="select(entry)"
       >
@@ -106,6 +111,11 @@
         } @else {
           <span>{{ S.noRule }}</span>
         }
+        @if (entry.chaos; as chaos) {
+          <span class="warning" data-field="chaos">{{
+            S.chaosFate(chaos.kind, chaos.delayMs)
+          }}</span>
+        }
         @if (entry.error) {
           <span class="warning">{{ entry.error }}</span>
         }
@@ -142,20 +152,13 @@
               />
             </label>
           </div>
-          <label class="visually-hidden" for="held-body">{{
-            S.bodyLabel
-          }}</label>
-          <textarea
-            id="held-body"
-            data-testid="held-body"
-            rows="8"
-            spellcheck="false"
-            [value]="answerBody()"
-            (input)="answerBody.set($any($event.target).value)"
-          ></textarea>
-          @if (answerError(); as error) {
-            <p class="warning" role="alert">{{ error }}</p>
-          }
+          <app-value-editor
+            testId="held-body"
+            [rows]="8"
+            [(value)]="answerBody"
+            [(error)]="answerError"
+            [schema]="answerSchema()"
+          />
           <div class="actions">
             <button type="submit" class="primary" data-action="respond">
               {{ S.respond }}

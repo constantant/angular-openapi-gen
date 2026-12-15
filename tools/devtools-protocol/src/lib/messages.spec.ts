@@ -90,6 +90,7 @@ describe('applyDelta', () => {
     observed: false,
     unmatched: [],
     traffic: false,
+    chaos: false,
   };
 
   it('replaces a changed rule in place, and moves a re-registered one to the end', () => {
@@ -112,7 +113,7 @@ describe('applyDelta', () => {
 
   it('starts the observed list when observing starts, and never changes its input', () => {
     const frozen = Object.freeze({ ...empty });
-    const snap = applyDelta(frozen, { seq: 1, type: 'settings', strict: false, holding: false, observing: true, recording: false });
+    const snap = applyDelta(frozen, { seq: 1, type: 'settings', strict: false, holding: false, observing: true, recording: false, chaos: false });
     expect(snap.observed).toEqual([]);
     expect(frozen.observed).toBe(false);
   });

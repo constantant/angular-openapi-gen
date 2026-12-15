@@ -85,6 +85,7 @@ describe('rule IDs, snapshot() and subscribe()', () => {
         observed: false,
         unmatched: [],
         traffic: false,
+        chaos: false,
       });
     });
 
@@ -240,10 +241,10 @@ describe('rule IDs, snapshot() and subscribe()', () => {
       runtime.observeRequests(); // already on: nothing to report
       expect(types()).toEqual(['settings', 'settings', 'settings', 'settings', 'observed', 'unmatched']);
       expect(deltas.slice(0, 4)).toMatchObject([
-        { strict: false, holding: true, observing: false, recording: false },
-        { strict: false, holding: true, observing: true, recording: false },
-        { strict: [''], holding: true, observing: true, recording: false },
-        { strict: [''], holding: false, observing: true, recording: false }, // configure({}) leaves strict mode alone and releases the hold
+        { strict: false, holding: true, observing: false, recording: false, chaos: false },
+        { strict: false, holding: true, observing: true, recording: false, chaos: false },
+        { strict: [''], holding: true, observing: true, recording: false, chaos: false },
+        { strict: [''], holding: false, observing: true, recording: false, chaos: false }, // configure({}) leaves strict mode alone and releases the hold
       ]);
       expect(deltas[4]).toMatchObject({ request: { method: 'GET', url: `${location.origin}/nothing` } });
       expect(deltas[5]).toMatchObject({ request: { method: 'GET', reason: 'no-endpoint' } });
@@ -288,5 +289,25 @@ describe('rule IDs, snapshot() and subscribe()', () => {
       expect(seen.every((d) => d.seq > snap.seq)).toBe(true);
       expect(seen[0].seq).toBe(snap.seq + 1);
     });
+  });
+});
+
+describe("live resources and a tool's configured endpoints", () => {
+  afterEach(() => uninstallMockInterception());
+
+  it('reload when the answer changes, not when the same one is applied again, and when the rule goes', () => {
+    const runtime = installMockInterception();
+    const reload = vi.fn(() => true);
+    runtime.track('PETS', { reload });
+    const rule = { method: 'get', baseUrl: 'https://api.example.com', path: '/pets' };
+    runtime.configureEndpoint({ key: 'PETS', rule, behavior: { value: [] } });
+    expect(reload).toHaveBeenCalledTimes(0); // new: nothing on the page showed it yet
+    runtime.configureEndpoint({ key: 'PETS', rule, behavior: { value: [] } });
+    expect(reload).toHaveBeenCalledTimes(0);
+    runtime.configureEndpoint({ key: 'PETS', rule, behavior: { value: [1] } });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(runtime.snapshot().rules[0].behavior).toEqual({ value: [1] });
+    runtime.unregister('PETS');
+    expect(reload).toHaveBeenCalledTimes(2);
   });
 });

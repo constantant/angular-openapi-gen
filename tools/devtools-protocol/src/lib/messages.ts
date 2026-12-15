@@ -2,6 +2,7 @@ import type {
   ConfiguredEndpoint,
   MockBehavior,
   MockBehaviorOrCases,
+  MockChaos,
   MockRuntimeConfig,
   RuntimeDelta,
   RuntimeSnapshot,
@@ -30,7 +31,9 @@ export type RuntimeCommand =
   | { type: 'set-strict'; prefixes: string[] | false }
   | { type: 'observe-requests' }
   /** Starts the traffic log (`MockRuntime.recordTraffic`). */
-  | { type: 'record-traffic' };
+  | { type: 'record-traffic' }
+  /** Chaos from now on, or off without `chaos` (`MockRuntime.setChaos`). */
+  | { type: 'set-chaos'; chaos?: MockChaos };
 
 /** From a client (the DevTools panel, a test) to the runtime in the page. */
 export type ClientMessage =
@@ -107,6 +110,8 @@ export function isRuntimeCommand(value: unknown): value is RuntimeCommand {
     case 'observe-requests':
     case 'record-traffic':
       return true;
+    case 'set-chaos':
+      return value['chaos'] === undefined || (isObject(value['chaos']) && typeof value['chaos']['seed'] === 'number');
     default:
       return false;
   }

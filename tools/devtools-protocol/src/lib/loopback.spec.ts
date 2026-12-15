@@ -66,6 +66,8 @@ describe('a client following a real runtime', () => {
     await settle();
     const steps: Array<[string, () => unknown]> = [
       ['record traffic', () => runtime.recordTraffic()],
+      ['chaos on', () => runtime.setChaos({ seed: 5, latency: 1 })],
+      ['chaos off', () => runtime.setChaos(undefined)],
       ['register', () => runtime.register('LIST', PETS, { behavior: { value: ['a'] }, meta: { specId: 's', operationId: 'list', path: '/pets', method: 'get' } })],
       ['register another', () => runtime.register('ONE', { ...PETS, path: '/pets/{id}' })],
       ['a mocked request', () => fetch(`${BASE}/pets?limit=1`)],

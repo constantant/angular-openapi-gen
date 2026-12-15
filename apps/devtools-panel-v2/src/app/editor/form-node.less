@@ -1,0 +1,88 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.object {
+  display: grid;
+  gap: 4px;
+}
+
+.field {
+  display: grid;
+  gap: 2px;
+  padding-left: 8px;
+  border-left: 2px solid var(--line);
+}
+
+.field-head,
+.row-head {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.name {
+  font-weight: 500;
+
+  &.required::after {
+    content: ' *';
+    color: var(--muted);
+  }
+}
+
+.add-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  > li {
+    display: grid;
+    gap: 2px;
+    padding: 4px 6px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+}
+
+.icon {
+  padding: 0 6px;
+  line-height: 1.4;
+}
+
+input[type='text'],
+input[type='number'],
+input[type='date'],
+select,
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.mono {
+  font-family: ui-monospace, monospace;
+}
+
+.empty-toggle {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.muted {
+  color: var(--muted);
+}

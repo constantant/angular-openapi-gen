@@ -4,6 +4,7 @@ import type { WindowMockEntry } from '../window-mock-entry';
 import { isJsonContentType, pageHref } from './transport-utils';
 import { compileEndpointRule, isUnderPrefix, type EndpointMatcher, type EndpointRule } from './url-matcher';
 import { MAX_TRAFFIC, isSettled, trafficBody, type TrafficEntry } from './traffic';
+import { ChaosDice, checkChaos, type ChaosFate, type MockChaos } from './chaos';
 
 /**
  * How a mocked endpoint answers. `value` is sent as the response body (JSON unless it is a string,
@@ -317,6 +318,8 @@ export interface RuntimeSnapshot {
   unmatched: UnmatchedRequest[];
   /** The requests recorded, oldest first, or `false` when {@link MockRuntime.recordTraffic} was never called. */
   traffic: TrafficEntry[] | false;
+  /** Chaos settings, or `false` when off; see {@link MockRuntime.setChaos}. */
+  chaos: MockChaos | false;
 }
 
 /**
@@ -340,7 +343,14 @@ export type RuntimeDelta = { seq: number } & (
    * `observing`: {@link MockRuntime.observeRequests} was called, so {@link RuntimeSnapshot.observed} is a list;
    * `recording`: {@link MockRuntime.recordTraffic} was, so {@link RuntimeSnapshot.traffic} is.
    */
-  | { type: 'settings'; strict: string[] | false; holding: boolean; observing: boolean; recording: boolean }
+  | {
+      type: 'settings';
+      strict: string[] | false;
+      holding: boolean;
+      observing: boolean;
+      recording: boolean;
+      chaos: MockChaos | false;
+    }
   | { type: 'observed'; request: ObservedRequest }
   | { type: 'unmatched'; request: UnmatchedRequest }
   /** A request was recorded, or what happened to it changed: the entry replaces the one with its `id`. */
@@ -485,6 +495,7 @@ export class MockRuntime {
   /** Every request, while recording; see {@link recordTraffic}. */
   private traffic: TrafficEntry[] | undefined;
   private trafficCount = 0;
+  private dice: ChaosDice | undefined;
   private readonly trafficOf = new WeakMap<InterceptedRequest, TrafficEntry>();
   private order = 0;
   private reqCount = 0;
@@ -606,6 +617,10 @@ export class MockRuntime {
     this.entries.delete(key);
     if (typeof window !== 'undefined') delete window.__openApiMocks__?.[key];
     this.publish({ type: 'rule-removed', id: entry.id, key });
+    // Live resources of the endpoint ask again: the real API answers them now.
+    if (entry.override !== undefined || entry.initial !== undefined) {
+      for (const known of this.resources.get(key) ?? []) known.deref()?.reload();
+    }
   }
 
   /**
@@ -624,6 +639,7 @@ export class MockRuntime {
       observed: this.observed ? this.observedRequests() : false,
       unmatched: this.unmatchedRequests(),
       traffic: this.traffic ? this.trafficRecords() : false,
+      chaos: this.dice ? { ...this.dice.chaos } : false,
     };
   }
 
@@ -697,6 +713,7 @@ export class MockRuntime {
       holding: this.held !== undefined,
       observing: this.observed !== undefined,
       recording: this.traffic !== undefined,
+      chaos: this.dice ? { ...this.dice.chaos } : false,
     });
   }
 
@@ -813,11 +830,9 @@ export class MockRuntime {
       this.add(key, rule, { id, meta, override: behavior }, 'tool');
       return;
     }
-    // An endpoint the app registered itself keeps its rule: the app knows its real base URL.
-    if (behavior) {
-      entry.override = behavior;
-      this.ruleChanged(entry);
-    }
+    // An endpoint the app registered itself keeps its rule: the app knows its real base URL. A new answer reaches
+    // the page live (held requests get it, live resources reload), like setBehavior; the same one again does nothing.
+    if (behavior && JSON.stringify(behavior) !== JSON.stringify(entry.override)) this.setOverride(entry, behavior);
   }
 
   /**
@@ -846,6 +861,16 @@ export class MockRuntime {
   recordTraffic(): void {
     if (this.traffic) return;
     this.traffic = [];
+    this.settingsChanged();
+  }
+
+  /**
+   * Chaos from now on, or off (`undefined`): requests fail, hang or slow down at random, from `chaos.seed` (see
+   * {@link MockChaos}). It applies before any rule, to mocked and real requests alike. Setting it again restarts the
+   * dice, so the same settings replay the same run from the next request.
+   */
+  setChaos(chaos: MockChaos | undefined): void {
+    this.dice = chaos ? new ChaosDice(checkChaos({ ...chaos })) : undefined;
     this.settingsChanged();
   }
 
@@ -1078,8 +1103,62 @@ export class MockRuntime {
   intercept(request: InterceptedRequest): Interception | undefined {
     this.observe(request);
     const traffic = this.startTraffic(request);
-    const interception = this.held ? this.interceptLater(request, this.held) : this.interceptNow(request);
+    const interception = this.held ? this.interceptLater(request, this.held) : this.interceptChaos(request);
     return traffic && interception ? this.followTraffic(traffic, interception) : interception;
+  }
+
+  /** Chaos first (a request held by `hold()` rolls when it is released, so it gets the chaos applied with it). */
+  private interceptChaos(request: InterceptedRequest): Interception | undefined {
+    const fate = this.chaosFor(request);
+    if (!fate) return this.interceptNow(request);
+    const traffic = this.trafficOf.get(request);
+    if (traffic) this.updateTraffic(traffic, { chaos: fate.kind === 'latency' ? { kind: 'latency', delayMs: fate.delayMs } : { kind: fate.kind } });
+    return this.chaosInterception(request, fate);
+  }
+
+  private chaosFor(request: InterceptedRequest): ChaosFate | undefined {
+    if (!this.dice) return undefined;
+    let url = request.url;
+    try {
+      url = new URL(request.url, pageHref()).href;
+    } catch {
+      // kept as given
+    }
+    return this.dice.covers(url) ? this.dice.roll() : undefined;
+  }
+
+  /** A request chaos picked: it fails or hangs, or goes on as usual after a delay. */
+  private chaosInterception(request: InterceptedRequest, fate: ChaosFate): Interception {
+    let inner: Interception | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    let onProgress: ((progress: MockProgress) => void) | undefined;
+    const result = new Promise<MockResult>((resolve) => {
+      if (fate.kind === 'timeout') return; // never answered: the app gives up and cancels
+      if (fate.kind === 'network-error') return resolve('network-error');
+      if (fate.kind === 'failure') {
+        return resolve(toResponse({ error: { message: 'Service unavailable (chaos)' }, status: 503 }));
+      }
+      timer = setTimeout(() => {
+        if (cancelled) return;
+        inner = this.interceptNow(request);
+        if (!inner) return resolve('passthrough');
+        if (onProgress) inner.onProgress(onProgress);
+        void inner.result.then(resolve);
+      }, fate.delayMs);
+    });
+    return {
+      result,
+      onProgress: (cb) => {
+        onProgress = cb;
+        inner?.onProgress(cb);
+      },
+      cancel: () => {
+        cancelled = true;
+        if (timer !== undefined) clearTimeout(timer);
+        inner?.cancel();
+      },
+    };
   }
 
   private interceptLater(request: InterceptedRequest, held: Array<() => void>): Interception {
@@ -1089,7 +1168,7 @@ export class MockRuntime {
     const result = new Promise<MockResult>((resolve) => {
       held.push(() => {
         if (cancelled) return;
-        inner = this.interceptNow(request);
+        inner = this.interceptChaos(request);
         if (!inner) return resolve('passthrough');
         if (onProgress) inner.onProgress(onProgress);
         void inner.result.then(resolve);

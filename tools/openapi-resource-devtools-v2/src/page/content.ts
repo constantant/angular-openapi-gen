@@ -30,7 +30,7 @@ if (!globals.__oarmV2Relay__) {
       if (message.type === 'apply') {
         document.dispatchEvent(
           new CustomEvent(PAGE_EVENTS.apply, {
-            detail: { endpoints: message.endpoints, situations: message.situations, demo: message.demo },
+            detail: { endpoints: message.endpoints, situations: message.situations, demo: message.demo, chaos: message.chaos },
           }),
         );
       }

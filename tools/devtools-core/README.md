@@ -18,8 +18,16 @@ published. The service worker, the page script and the panels all use it; it is 
   its own behavior back).
 - `suggestBaseUrls(operations, observed)` / `findOperation(...)` / `packOperations(pack)`: where an API is served,
   worked out from the requests the page made (ported from the v1 panel).
+- `describeSchema(ref)` / `resolveSchema` / `inferSchema(value)` / `defaultValue` / `responseSchemaFor(packs, key, status?)`:
+  what a form needs from a JSON Schema (merged `allOf`, first branch of `oneOf`/`anyOf`, nullable, enum, limits), a
+  schema guessed from a value when there is none, and the schema a pack has for an endpoint's success or error answer.
+- `edgeCases(value, schema?, root?)`: variants of a value that break UIs (empty / one / 100-item lists, long, RTL and
+  emoji text within `maxLength`, optional fields left out, nulls, number limits, each enum value), each with an id and
+  title. The DevTools panel and the side panel's state gallery offer them.
+- A site setup's `preview` (one endpoint's answer, the state gallery; compiled last as situation `preview`, so it
+  wins) and `chaos` (`CHAOS_LEVELS` light / heavy plus a seed → the runtime's `MockChaos`, on the packs' addresses).
 - `shell-messages.ts`: the extension's own messages — panel requests (`get-site`, `enable-site`, `add-pack`,
-  `set-situation`, `set-base`, `all-off`, `set-demo`, …), the service worker's notices, what a page is told to
+  `set-situation`, `set-base`, `all-off`, `set-demo`, `set-preview`, `set-chaos`, …), the service worker's notices, what a page is told to
   apply, port names and `sitePattern(origin)`.
 - `extensionConnection(tabId)` / `loopbackConnection(channel)`: a panel's link to a tab's runtime (a protocol client)
   and to the service worker, over a port that reconnects when the worker sleeps. Used by the side panel
@@ -50,6 +58,9 @@ A pack (`"pack": 1`):
       ],
     },
   ],
+  // optional: response schemas per operation, for forms and edge cases; $refs point into components
+  "operations": { "findPetsByStatus": { "responses": { "200": { "type": "array", "items": { "$ref": "#/components/schemas/Pet" } } } } },
+  "components": { "schemas": { "Pet": { "type": "object" } } },
 }
 ```
 

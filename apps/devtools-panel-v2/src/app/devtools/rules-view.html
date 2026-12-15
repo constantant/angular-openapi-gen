@@ -121,18 +121,12 @@
           />
         </label>
       </div>
-      <label class="visually-hidden" for="rule-value">{{ S.bodyLabel }}</label>
-      <textarea
-        id="rule-value"
-        data-testid="rule-value"
-        rows="10"
-        spellcheck="false"
-        [value]="value()"
-        (input)="value.set($any($event.target).value)"
-      ></textarea>
-      @if (valueError(); as error) {
-        <p class="warning" role="alert">{{ error }}</p>
-      }
+      <app-value-editor
+        testId="rule-value"
+        [(value)]="value"
+        [(error)]="valueError"
+        [schema]="schema()"
+      />
       <div class="actions">
         <button
           type="button"
@@ -188,6 +182,27 @@
           </button>
         }
       </div>
+      <details
+        class="cases"
+        data-testid="edge-cases"
+        (toggle)="showCases.set($any($event.target).open)"
+      >
+        <summary>{{ S.edgeCases }}</summary>
+        <p class="muted">{{ S.edgeCasesHint }}</p>
+        <div class="actions">
+          @for (variant of cases(); track variant.id) {
+            <button
+              type="button"
+              [attr.data-case]="variant.id"
+              (click)="applyCase(rule, variant)"
+            >
+              {{ variant.title }}
+            </button>
+          } @empty {
+            <span class="muted">{{ S.noEdgeCases }}</span>
+          }
+        </div>
+      </details>
     </section>
   }
 </div>
