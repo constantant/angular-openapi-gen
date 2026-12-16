@@ -23,6 +23,10 @@
     margin-left: auto;
     font-size: 11px;
   }
+
+  .format {
+    margin-left: auto;
+  }
 }
 
 .form {
@@ -33,13 +37,24 @@
   border-radius: 6px;
 }
 
-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-  font:
-    12px/1.4 ui-monospace,
-    monospace;
+.problems {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--warning-bg);
+  font-size: 11px;
+
+  p,
+  ul {
+    margin: 0;
+  }
+
+  ul {
+    padding-left: 16px;
+  }
+
+  code {
+    font-family: ui-monospace, monospace;
+  }
 }
 
 .muted {

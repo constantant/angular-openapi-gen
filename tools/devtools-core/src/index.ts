@@ -9,6 +9,8 @@ export type { EdgeCase } from './lib/edge-cases';
 export { findOperation, suggestBaseUrls } from './lib/base-url-suggestions';
 export type { BaseUrlSuggestion } from './lib/base-url-suggestions';
 export { applyEndpoints } from './lib/apply';
+export { locateJson, parseReadablePath } from './lib/json-locate';
+export type { JsonPathSegment, JsonPlace } from './lib/json-locate';
 export { MAX_PROBLEMS, checkPack, checkValue, driftOf, findIndexedOperation, mockValueFor, operationIndex, schemaForStatus, toJsonSchema, valueDiff } from './lib/contract';
 export type { ContractProblem, DriftResult, IndexedOperation, StaleAnswer, ValueDifference } from './lib/contract';
 export { AI_SYSTEM, extractJson, generateValue, isSelfContained, schemaForPrompt, usedComponents } from './lib/ai';

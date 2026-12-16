@@ -1,6 +1,9 @@
 import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import type { SchemaRef } from '@angular-openapi-gen/devtools-core';
+import { forEachDiagnostic } from '@codemirror/lint';
+import { EditorView } from '@codemirror/view';
+import { jsonText, typeJson } from '../../testing/fakes';
 import { EDITOR_MODE, ValueEditor } from './value-editor';
 
 const root = {
@@ -129,23 +132,86 @@ describe('ValueEditor', () => {
     expect((host.value() as { tags: unknown[] }).tags).toHaveLength(2);
   });
 
-  it('edits the JSON as text, and says when it is not JSON', async () => {
+  /** Waits until CodeMirror has replaced the plain text area. */
+  const editorReady = async () => {
+    for (let i = 0; i < 100 && !$('.cm-content'); i++) await render();
+    const content = $('[data-testid="body"]');
+    if (!content?.classList.contains('cm-content'))
+      throw new Error('no editor');
+    return content;
+  };
+  const marked = (content: Element) => {
+    const view = EditorView.findFromDOM(content as HTMLElement);
+    const found: Array<{ text: string; message: string }> = [];
+    if (view)
+      forEachDiagnostic(view.state, (d, from, to) =>
+        found.push({ text: view.state.sliceDoc(from, to), message: d.message }),
+      );
+    return found;
+  };
+
+  it('edits the JSON in a code editor, and says when it is not JSON', async () => {
     await click('[data-testid="body-json"]');
     expect(TestBed.inject(EDITOR_MODE)()).toBe('json');
-    await set('[data-testid="body"]', '{"name":"Tom","status":"sold"}');
+    const content = await editorReady();
+    expect(content.getAttribute('aria-label')).toBe('Body (JSON)');
+    expect(content.id).toBe('body-text');
+    expect(JSON.parse(jsonText(content) ?? '')).toEqual(host.value());
+
+    typeJson(content, '{"name":"Tom","status":"sold"}');
+    await render();
     expect(host.value()).toEqual({ name: 'Tom', status: 'sold' });
     expect(host.error()).toBe('');
-    await set('[data-testid="body"]', '{ nope');
+    expect(marked(content)).toEqual([]);
+
+    typeJson(content, '{ nope');
+    await render();
     expect(host.error()).toContain('That is not JSON');
     expect(host.value()).toEqual({ name: 'Tom', status: 'sold' });
     expect($('[role="alert"]')?.textContent).toContain('That is not JSON');
+    // Marked where the text stops being JSON.
+    expect(marked(content)).toEqual([
+      { text: 'n', message: expect.stringContaining('That is not JSON') },
+    ]);
+    expect($<HTMLButtonElement>('[data-testid="body-format"]')?.disabled).toBe(
+      true,
+    );
+
     // A value set from outside replaces the text.
     host.value.set([1]);
     await render();
-    expect($<HTMLTextAreaElement>('[data-testid="body"]')?.value).toBe(
-      '[\n  1\n]',
-    );
+    expect(jsonText(content)).toBe('[\n  1\n]');
     expect(host.error()).toBe('');
+  });
+
+  it('marks what the spec does not allow, where it is', async () => {
+    await click('[data-testid="body-json"]');
+    const content = await editorReady();
+    typeJson(content, '{"name": 7, "status": "lost", "tags": [{}]}');
+    await render();
+    const list = $('[data-testid="body-problems"]');
+    expect(list?.textContent).toContain(
+      'The spec does not allow this (3 problems)',
+    );
+    expect(list?.textContent).toContain('name');
+    expect(marked(content).map((m) => m.text)).toEqual(['7', '"lost"', '{']);
+    expect(marked(content)[2].message).toContain('tags[0]');
+
+    // Format indents the text; it is off when the text already is.
+    await click('[data-testid="body-format"]');
+    expect(jsonText(content)).toBe(
+      JSON.stringify({ name: 7, status: 'lost', tags: [{}] }, null, 2),
+    );
+    expect($<HTMLButtonElement>('[data-testid="body-format"]')?.disabled).toBe(
+      true,
+    );
+    expect(marked(content).map((m) => m.text)).toEqual(['7', '"lost"', '{']);
+
+    // A value the spec allows has no problems.
+    typeJson(content, '{"name": "Rex", "status": "sold"}');
+    await render();
+    expect($('[data-testid="body-problems"]')).toBeNull();
+    expect(marked(content)).toEqual([]);
   });
 
   it('reads the form off the data when there is no schema', async () => {

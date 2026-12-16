@@ -1,3 +1,4 @@
+import { EditorView } from '@codemirror/view';
 import type { Provider } from '@angular/core';
 import type {
   Pack,
@@ -206,3 +207,26 @@ export const emptySnapshot = (): RuntimeSnapshot => ({
   traffic: [],
   chaos: false,
 });
+
+/** The text of a JSON box: the CodeMirror editor once it has loaded, the plain text area before. */
+export function jsonText(el: Element | null): string | undefined {
+  if (!el) return undefined;
+  if (el instanceof HTMLTextAreaElement) return el.value;
+  return EditorView.findFromDOM(el as HTMLElement)?.state.doc.toString();
+}
+
+/** Types into a JSON box as a person would: replaces its whole text. */
+export function typeJson(el: Element | null, text: string): void {
+  if (!el) throw new Error('no JSON box');
+  if (el instanceof HTMLTextAreaElement) {
+    el.value = text;
+    el.dispatchEvent(new Event('input'));
+    return;
+  }
+  const view = EditorView.findFromDOM(el as HTMLElement);
+  if (!view) throw new Error('no editor');
+  view.dispatch({
+    changes: { from: 0, to: view.state.doc.length, insert: text },
+    userEvent: 'input.type',
+  });
+}

@@ -80,6 +80,8 @@ test('"Mock this" answers like the real API did, from now on; Rules changes the 
   // The editor starts as a form made from the data; switch to JSON (the panel remembers it).
   await expect(panel.getByTestId('rule-value-fields')).toBeVisible();
   await panel.getByTestId('rule-value-json').click();
+  // JSON is edited in CodeMirror, loaded on first use.
+  await expect(panel.getByTestId('rule-value')).toHaveClass(/cm-content/);
   await panel.getByTestId('rule-value').fill('["mocked"]');
   await panel.getByTestId('rule-status').fill('203');
   await editor().locator('[data-action="respond"]').click();
@@ -90,6 +92,12 @@ test('"Mock this" answers like the real API did, from now on; Rules changes the 
   await panel.getByTestId('rule-value').fill('{ nope');
   await editor().locator('[data-action="respond"]').click();
   await expect(editor().getByRole('alert')).toContainText('That is not JSON');
+  // Marked where the text stops being JSON; Format waits until it is JSON again.
+  await expect(editor().locator('.cm-lintRange-error')).toHaveText('n');
+  await expect(editor().getByTestId('rule-value-format')).toBeDisabled();
+  await panel.getByTestId('rule-value').fill('[1,2]');
+  await editor().getByTestId('rule-value-format').click();
+  await expect(editor().locator('.cm-line')).toHaveText(['[', '  1,', '  2', ']']);
 
   await editor().locator('[data-action="network-error"]').click();
   await expect(rule(petsKey()).locator('[data-field="behavior"]')).toHaveText('Network error');
