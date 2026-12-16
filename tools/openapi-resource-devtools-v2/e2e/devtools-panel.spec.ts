@@ -187,6 +187,24 @@ test('the Situations tab is the side panel', async () => {
   await panel.getByTestId('tab-situations').click();
   await expect(panel.getByTestId('packs-empty')).toBeVisible();
   await expect(panel.getByTestId('origin')).toHaveCount(0); // its header is the DevTools panel's
+
+  // A long pack scrolls inside the tab: the page itself never scrolls, so the tabs stay at the top and the tab
+  // fills the panel to the bottom (its hidden labels used to make the page taller than the panel).
+  await panel.getByTestId('pack-url').fill(`${server.origin}/packs/petstore.json`);
+  await panel.getByTestId('pack-load').click();
+  const pack = panel.locator('section[data-pack="petstore"]');
+  await expect(pack).toBeVisible();
+  for (const group of await pack.locator('details[data-group]').all())
+    await group.evaluate((details) => ((details as HTMLDetailsElement).open = true));
+  await panel.getByTestId('gallery-next').click();
+  await panel.getByTestId('gallery-next').click();
+  expect(await panel.evaluate(() => (document.scrollingElement?.scrollHeight ?? 0) - innerHeight)).toBe(0);
+  expect((await panel.getByTestId('tab-situations').boundingBox())?.y).toBeLessThan(80);
+  const tab = await panel.locator('main[role="tabpanel"]').boundingBox();
+  expect((tab?.y ?? 0) + (tab?.height ?? 0)).toBeGreaterThan((panel.viewportSize()?.height ?? 0) - 20);
+  await panel.getByTestId('gallery-stop').click();
+  await pack.locator('[data-action="remove-pack"]').click();
+  await expect(panel.getByTestId('packs-empty')).toBeVisible();
 });
 
 test('after a reload the runtime is there from document start, and the panel starts over with it', async () => {
