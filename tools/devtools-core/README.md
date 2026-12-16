@@ -51,6 +51,11 @@ published. The service worker, the page script and the panels all use it; it is 
   situation per panel-managed endpoint with an answer set ("…: as set in v1") or in catch mode (a breakpoint), and a
   "Scenarios (from v1)" pack with a situation per saved scenario. A v1 scenario file is turned into a pack by looking
   its keys up in the site's packs. What cannot be placed (no method or path known) is listed in `skipped`.
+- `generateValue(options, call)` / `extractJson` / `schemaForPrompt` / `usedComponents` / `isSelfContained`
+  (`AI_SYSTEM`): AI generation without a provider. The response schema (with only the components its `$ref`s reach)
+  and the user's words go to `call`; the reply is read as JSON (prose and fences allowed), checked with `checkValue`,
+  and what does not fit is sent back up to `maxRepairs` (2) times. The schema goes as a constraint only when it has no
+  `$ref`. The panels app supplies the providers (Anthropic SDK, Chrome Prompt API, Ollama).
 - `shell-messages.ts`: the extension's own messages — panel requests (`get-site`, `enable-site`, `add-pack`,
   `set-situation`, `set-base`, `all-off`, `set-demo`, `set-preview`, `set-chaos`, `open-replay`, …), the service worker's notices, what a page is told to
   apply, port names and `sitePattern(origin)`.

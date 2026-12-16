@@ -20,6 +20,7 @@ import {
   valueDiff,
 } from '@angular-openapi-gen/devtools-core';
 import { CONTRACT_STORE } from '../contract-store';
+import { AiGenerate } from '../ai/ai-generate';
 import { ValueEditor } from '../editor/value-editor';
 import { RUNTIME_STORE } from '../runtime-store';
 import { SITE_STORE } from '../site-store';
@@ -48,7 +49,7 @@ const FILTERS: Record<OutcomeFilter, (outcome: TrafficOutcome) => boolean> = {
  */
 @Component({
   selector: 'app-traffic-view',
-  imports: [ScrollingModule, KeyValuePipe, ValueEditor],
+  imports: [ScrollingModule, KeyValuePipe, ValueEditor, AiGenerate],
   templateUrl: './traffic-view.html',
   styleUrl: './traffic-view.less',
 })

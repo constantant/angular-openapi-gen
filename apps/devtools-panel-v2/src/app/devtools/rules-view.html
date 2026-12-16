@@ -204,6 +204,12 @@
         [(error)]="valueError"
         [schema]="schema()"
       />
+      <app-ai-generate
+        [schema]="schema()"
+        [example]="value()"
+        [operation]="rule.key"
+        (generated)="value.set($event)"
+      />
       <div class="actions">
         <button
           type="button"

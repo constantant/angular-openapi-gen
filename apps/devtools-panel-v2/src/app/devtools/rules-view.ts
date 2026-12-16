@@ -21,6 +21,7 @@ import {
   toVitestSnippet,
   type EdgeCase,
 } from '@angular-openapi-gen/devtools-core';
+import { AiGenerate } from '../ai/ai-generate';
 import { ValueEditor } from '../editor/value-editor';
 import { BROWSER, PANEL_CONTEXT } from '../panel-context';
 import { RUNTIME_STORE } from '../runtime-store';
@@ -37,7 +38,7 @@ const METHODS = ['*', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
  */
 @Component({
   selector: 'app-rules-view',
-  imports: [ValueEditor],
+  imports: [ValueEditor, AiGenerate],
   templateUrl: './rules-view.html',
   styleUrl: './rules-view.less',
 })

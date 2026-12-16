@@ -112,6 +112,15 @@ a banner says when requests are waiting for an answer.
   how the answer differs in shape from what the pack mocks the operation with. The Contract tab sums it up per
   operation (checked, not as the spec says, the last problems) and lists situations whose own answers no longer fit
   their pack (also shown in the side panel). Only JSON answers kept by the traffic log (up to 256 KB) are checked.
+- **Describe an answer (AI)**: under the editor in Rules and for a waiting request, when the endpoint has a response
+  schema in a pack. Type what you want ("three sold-out pets with long names"); the model writes it, the reply is
+  checked against the schema, and what does not fit is sent back up to twice. It lands in the editor; Respond sends
+  it. Models (AI settings): **Claude** with your own Anthropic API key (default `claude-opus-5-5`, low effort, with
+  the server-side refusal fallback; the SDK is loaded on first use), **Chrome built-in** (Gemini Nano, Prompt API) or
+  **Ollama** on this computer (start it with `OLLAMA_ORIGINS="chrome-extension://*"`). Sent: the response schema with
+  the components it uses, and your words; the current answer only when "Use the current answer as an example" is
+  ticked; never the page or its traffic. Settings, the key included, are kept in `chrome.storage.local`
+  (`oarm_v2_ai_settings`) on this computer, unencrypted: use a key you can revoke.
 - **Situations**: the side panel, inside DevTools.
 
 It runs in three modes:
@@ -121,8 +130,8 @@ It runs in three modes:
 - `app/app.html?surface=devtools&loopback=NAME`: no extension at all; talks over a `BroadcastChannel` to a page of the
   same origin that runs the runtime (`e2e/fixtures/loopback.html`). Handy for working on the panel without DevTools.
 
-Not yet: importing a spec directly (packs bring the schemas), AI generation and a code editor (v1 has them), and
-keeping a panel-made rule across reloads.
+Not yet: importing a spec directly (packs bring the schemas), a code editor (v1 has CodeMirror), and keeping a
+panel-made rule across reloads.
 
 ## Moving from version 1
 
