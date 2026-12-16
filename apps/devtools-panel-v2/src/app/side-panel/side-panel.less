@@ -1,5 +1,7 @@
 :host {
   display: grid;
+  // Embedded in the DevTools panel it is as tall as the tab: keep the rows their own height.
+  align-content: start;
   gap: 14px;
   padding: 14px 16px 20px;
 }
@@ -138,4 +140,33 @@ footer {
 }
 .notice p {
   margin: 0;
+}
+
+/* A spec's description can be pages long: two lines, the rest in the tooltip. */
+.description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.stale {
+  display: grid;
+  gap: 4px;
+
+  p {
+    margin: 0;
+  }
+
+  summary {
+    cursor: pointer;
+  }
+
+  ul {
+    max-height: 160px;
+    margin: 4px 0 0;
+    padding-left: 18px;
+    overflow: auto;
+  }
 }

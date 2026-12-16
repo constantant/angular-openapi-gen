@@ -1,6 +1,7 @@
 :host {
-  display: grid;
-  grid-template-rows: auto auto auto auto auto 1fr;
+  // A column: the bar, the notices that are showing, the tabs, then the tab's content in all the height left.
+  display: flex;
+  flex-direction: column;
   height: 100vh;
   box-sizing: border-box;
   padding: 6px 10px;
@@ -73,7 +74,9 @@ nav {
 }
 
 main {
+  flex: 1 1 0;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   overflow: auto;
 
@@ -89,4 +92,8 @@ button {
 .count.alert {
   background: var(--error-bg);
   color: var(--error-fg);
+}
+
+:host > :not(main) {
+  flex-shrink: 0;
 }

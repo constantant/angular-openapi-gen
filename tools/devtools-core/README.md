@@ -18,9 +18,22 @@ published. The service worker, the page script and the panels all use it; it is 
   its own behavior back).
 - `suggestBaseUrls(operations, observed)` / `findOperation(...)` / `packOperations(pack)`: where an API is served,
   worked out from the requests the page made (ported from the v1 panel).
-- `describeSchema(ref)` / `resolveSchema` / `inferSchema(value)` / `defaultValue` / `responseSchemaFor(packs, key, status?)`:
+- `specToPack(spec, options?)` / `isOpenApiSpec` / `SpecError`: an OpenAPI 3.x or Swagger 2.0 document (parsed from
+  JSON or YAML) as a pack, for an API without one: the generator's `--emitPack` situations and keys
+  (`toScreamingSnake(operationId)`; checked against the generated Petstore pack), each operation's JSON response
+  schemas and summary, the component schemas they use (Swagger 2.0's `#/definitions/` moved to `components`), and
+  the first server as the `spec` environment.
+- `describeSchema(ref)` / `resolveSchema` / `inferSchema(value)` / `defaultValue` / `sampleValue(schema, root)`:
   what a form needs from a JSON Schema (merged `allOf`, first branch of `oneOf`/`anyOf`, nullable, enum, limits), a
-  schema guessed from a value when there is none, and the schema a pack has for an endpoint's success or error answer.
+  schema guessed from a value when there is none, a value with only the required fields, and an example value
+  (the schema's own examples, defaults and enums where it has them, every field filled, `$ref`s followed, cycles cut).
+- `PackSender` / `PackReceiver`: the `packs` notice sends a pack whole once per `revision` (set by the service worker
+  when it stores one), then as a `PackRef`; the panel gets the same objects back, so results kept per pack stay.
+  `checkPack` keeps its result per pack object, and `checkValue` dereferences a pack's components once for all its
+  schemas (GitHub's pack: 0.2 s instead of 15 s).
+- `operationFor(packs, key, request?)` / `responseSchemaFor(packs, key, status?, request?)` / `responseKeyFor`: the
+  operation an endpoint is (by its key in a pack, else by its request's method and address in the `operationIndex`)
+  and the schema of its success or error answer.
 - `edgeCases(value, schema?, root?)`: variants of a value that break UIs (empty / one / 100-item lists, long, RTL and
   emoji text within `maxLength`, optional fields left out, nulls, number limits, each enum value), each with an id and
   title. The DevTools panel and the side panel's state gallery offer them.

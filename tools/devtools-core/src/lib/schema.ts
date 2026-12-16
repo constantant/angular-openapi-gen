@@ -1,3 +1,4 @@
+import { findIndexedOperation, type IndexedOperation } from './contract';
 import type { Pack } from './pack';
 
 type Json = Record<string, unknown>;
@@ -162,29 +163,193 @@ export function defaultValue(schema: unknown, root: unknown, depth = 0): unknown
   }
 }
 
+/** Where a request goes, to find its operation when its rule names none: the operation index of the site's packs. */
+export interface RequestTarget {
+  index: readonly IndexedOperation[];
+  method: string;
+  /** Absolute; a path template (`/pet/{petId}`) matches like a real path. */
+  url: string;
+}
+
+/** An operation of a pack: the response schemas it documents, by status. */
+export interface OperationRef {
+  pack: Pack;
+  operationId: string;
+  /** By status (`"200"`, `"404"`, `"default"`). */
+  responses: Record<string, unknown>;
+  summary?: string;
+}
+
 /**
- * The response schema of the endpoint a rule key belongs to, from the packs: the first rule with that key that
- * names an operation of a pack carrying schemas. `status` picks the response (`"404"`); without it, or when it is
- * not documented, the first 2xx one, then `default`.
+ * The operation an endpoint is: the first pack rule with its key that names an operation with schemas, else (with a
+ * `request`) the operation of the site's packs its method and address match.
  */
-export function responseSchemaFor(packs: readonly Pack[], key: string, status?: number): SchemaRef | undefined {
-  for (const pack of packs) {
-    const operationId = pack.situations
-      .flatMap((situation) => situation.rules)
-      .find((rule) => rule.key === key && rule.operation)?.operation?.operationId;
-    const responses = operationId ? pack.operations?.[operationId]?.responses : undefined;
-    if (!responses) continue;
-    const wanted = status !== undefined ? String(status) : undefined;
-    const codes = Object.keys(responses);
-    const fallback = 'default' in responses ? 'default' : undefined;
-    // An error body is never described by a success schema, nor the other way round.
-    const pick =
-      wanted && wanted in responses
-        ? wanted
-        : wanted && /^[45]/.test(wanted)
-          ? (codes.find((code) => /^[45]/.test(code)) ?? fallback)
-          : (codes.find((code) => /^2/.test(code)) ?? fallback);
-    if (pick) return { schema: responses[pick], root: pack };
+export function operationFor(packs: readonly Pack[], key: string | undefined, request?: RequestTarget): OperationRef | undefined {
+  const ref = (pack: Pack | undefined, operationId: string | undefined): OperationRef | undefined => {
+    const operation = operationId ? pack?.operations?.[operationId] : undefined;
+    return pack && operationId && operation ? { pack, operationId, responses: operation.responses, ...(operation.summary ? { summary: operation.summary } : {}) } : undefined;
+  };
+  if (key) {
+    for (const pack of packs) {
+      const operationId = pack.situations.flatMap((situation) => situation.rules).find((rule) => rule.key === key && rule.operation)?.operation?.operationId;
+      const found = ref(pack, operationId);
+      if (found) return found;
+    }
+  }
+  if (request) {
+    const found = findIndexedOperation(request.index, request.method, request.url);
+    if (found) return ref(packs.find((pack) => pack.id === found.packId), found.operationId);
   }
   return undefined;
+}
+
+/**
+ * The response a status gets: the exact code, else the first error (for a 4xx/5xx) or success one, else `default`. An
+ * error body is never described by a success schema, nor the other way round.
+ */
+export function responseKeyFor(responses: Record<string, unknown>, status?: number): string | undefined {
+  const wanted = status !== undefined ? String(status) : undefined;
+  const codes = Object.keys(responses);
+  const fallback = 'default' in responses ? 'default' : undefined;
+  if (wanted && wanted in responses) return wanted;
+  if (wanted && `${wanted[0]}XX` in responses) return `${wanted[0]}XX`;
+  if (wanted && /^[45]/.test(wanted)) return codes.find((code) => /^[45]/.test(code)) ?? fallback;
+  return codes.find((code) => /^2/.test(code)) ?? fallback;
+}
+
+/**
+ * The response schema of an endpoint, from the packs: by its rule key (see {@link operationFor}), else by where its
+ * requests go. `status` picks the response (`404`); without it, or when it is not documented, see
+ * {@link responseKeyFor}.
+ */
+export function responseSchemaFor(packs: readonly Pack[], key: string | undefined, status?: number, request?: RequestTarget): SchemaRef | undefined {
+  const operation = operationFor(packs, key, request);
+  if (!operation) return undefined;
+  const pick = responseKeyFor(operation.responses, status);
+  return pick ? { schema: operation.responses[pick], root: operation.pack } : undefined;
+}
+
+/** Past this depth a sample keeps only required properties and leaves lists empty; past the hard one, `null`. */
+const SAMPLE_DEPTH = 6;
+const SAMPLE_HARD_DEPTH = 24;
+
+/** Whether a value from the spec (`example`, `default`) is of a type the schema allows: specs get this wrong. */
+function ofSchemaType(value: unknown, schema: Json): boolean {
+  const types = Array.isArray(schema['type']) ? (schema['type'] as unknown[]) : schema['type'] !== undefined ? [schema['type']] : [];
+  if (types.length === 0) {
+    if (isObject(schema['properties'])) return isObject(value);
+    if (schema['items'] !== undefined) return Array.isArray(value);
+    return true;
+  }
+  if (value === null) return types.includes('null') || schema['nullable'] === true;
+  if (Array.isArray(value)) return types.includes('array');
+  if (typeof value === 'object') return types.includes('object');
+  if (typeof value === 'number') return types.includes('number') || (types.includes('integer') && Number.isInteger(value));
+  return types.includes(typeof value);
+}
+
+/**
+ * A value that fits `schema`, to start an answer from: the schema's own `example` / `default` / `const` / first `enum`
+ * value where it has one of the right type, else a plain placeholder per type (formats get a value of their kind).
+ * Every property is filled, lists get one item; deep down only required properties are. `$ref`s are followed
+ * within `root`; a circular schema stops where it repeats (an optional property is left out, a required one gets
+ * `null`).
+ */
+export function sampleValue(schema: unknown, root: unknown, ancestors: ReadonlySet<unknown> = new Set(), depth = 0): unknown {
+  const resolved = resolveSchema(schema, root);
+  if (!resolved) return null;
+  for (const own of [resolved['example'], Array.isArray(resolved['examples']) ? resolved['examples'][0] : undefined, resolved['const'], resolved['default']]) {
+    if (own !== undefined && ofSchemaType(own, resolved)) return own;
+  }
+  if (Array.isArray(resolved['enum']) && resolved['enum'].length > 0) return resolved['enum'].find((v) => v !== null) ?? resolved['enum'][0];
+  if (ancestors.has(resolved) || depth > SAMPLE_HARD_DEPTH) return null;
+  const shallow = depth > SAMPLE_DEPTH;
+  const inner = new Set(ancestors).add(resolved);
+  const sample = (child: unknown): unknown => sampleValue(child, root, inner, depth + 1);
+  const repeats = (child: unknown): boolean => {
+    const target = resolveSchema(child, root);
+    return target !== undefined && inner.has(target);
+  };
+
+  if (Array.isArray(resolved['allOf'])) {
+    const parts = resolved['allOf'].map(sample);
+    const own = isObject(resolved['properties']) ? sample({ ...resolved, allOf: undefined }) : undefined;
+    if (parts.every((part) => isObject(part)) && (own === undefined || isObject(own))) return Object.assign({}, ...parts, own ?? {});
+    return parts.find((part) => part !== null) ?? null;
+  }
+  for (const choice of ['oneOf', 'anyOf'] as const) {
+    const options = resolved[choice];
+    if (Array.isArray(options) && options.length > 0) {
+      const nonNull = options.find((option) => resolveSchema(option, root)?.['type'] !== 'null');
+      return sample(nonNull ?? options[0]);
+    }
+  }
+
+  const types = Array.isArray(resolved['type']) ? (resolved['type'] as unknown[]) : [resolved['type']];
+  const type = types.find((t) => t !== 'null' && t !== undefined) ?? (isObject(resolved['properties']) ? 'object' : resolved['items'] !== undefined ? 'array' : undefined);
+  switch (type) {
+    case 'object': {
+      const properties = isObject(resolved['properties']) ? resolved['properties'] : {};
+      const required = new Set(Array.isArray(resolved['required']) ? (resolved['required'] as string[]) : []);
+      const value: Json = {};
+      for (const [name, property] of Object.entries(properties)) {
+        if (shallow && !required.has(name)) continue;
+        if (resolveSchema(property, root)?.['writeOnly'] === true) continue;
+        if (repeats(property)) {
+          if (required.has(name)) value[name] = null;
+          continue;
+        }
+        value[name] = sample(property);
+      }
+      return value;
+    }
+    case 'array': {
+      const minItems = typeof resolved['minItems'] === 'number' ? resolved['minItems'] : 0;
+      if (repeats(resolved['items']) || (shallow && minItems === 0)) return [];
+      const item = sample(resolved['items']);
+      const count = Math.min(Math.max(minItems, 1), 10);
+      return item === null ? [] : Array.from({ length: count }, () => structuredClone(item));
+    }
+    case 'string':
+      return sampleString(resolved);
+    case 'integer':
+      return typeof resolved['minimum'] === 'number' ? Math.ceil(resolved['minimum']) : 1;
+    case 'number':
+      return typeof resolved['minimum'] === 'number' ? resolved['minimum'] : 1.5;
+    case 'boolean':
+      return true;
+    default:
+      return null;
+  }
+}
+
+function sampleString(schema: Json): string {
+  switch (schema['format']) {
+    case 'date-time':
+      return '2025-01-01T12:00:00Z';
+    case 'date':
+      return '2025-01-01';
+    case 'time':
+      return '12:00:00';
+    case 'email':
+      return 'user@example.com';
+    case 'uri':
+    case 'url':
+      return 'https://example.com';
+    case 'uuid':
+      return '00000000-0000-4000-8000-000000000000';
+    case 'byte':
+      return 'ZXhhbXBsZQ==';
+    case 'ipv4':
+      return '192.0.2.1';
+    case 'ipv6':
+      return '2001:db8::1';
+    case 'hostname':
+      return 'example.com';
+    default: {
+      const minLength = typeof schema['minLength'] === 'number' ? schema['minLength'] : 0;
+      const maxLength = typeof schema['maxLength'] === 'number' ? schema['maxLength'] : Infinity;
+      return 'example'.padEnd(minLength, 'x').slice(0, Math.max(minLength, Math.min(7, maxLength)));
+    }
+  }
 }

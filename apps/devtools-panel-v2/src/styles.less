@@ -140,6 +140,9 @@ input[type='checkbox'] {
 
 .cdk-visually-hidden {
   position: absolute;
+  // CDK's live announcer is added after the app: placed at the top so it adds no height (no scroll bar).
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;

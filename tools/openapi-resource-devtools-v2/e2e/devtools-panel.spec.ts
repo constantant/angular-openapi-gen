@@ -64,6 +64,16 @@ test('allowing the site patches the open page; Traffic shows what the real API a
   await lastRow().click();
   await expect(inspector().locator('[data-field="status"]')).toHaveText('Status 200');
   await expect(inspector().locator('[data-field="response-body"]')).toHaveText('[\n  "real"\n]');
+
+  // Sized like a DevTools pane docked to the side: the list takes the height left, the URL keeps room next to the
+  // inspector, and nothing makes the whole panel scroll.
+  const size = panel.viewportSize();
+  await panel.setViewportSize({ width: 560, height: 700 });
+  const box = await panel.getByTestId('traffic').boundingBox();
+  expect(box?.height).toBeGreaterThan(450);
+  expect((await lastRow().locator('.url').boundingBox())?.width).toBeGreaterThan(80);
+  expect(await panel.evaluate(() => (document.scrollingElement?.scrollHeight ?? 0) - innerHeight)).toBe(0);
+  if (size) await panel.setViewportSize(size);
 });
 
 test('"Mock this" answers like the real API did, from now on; Rules changes the answer', async () => {

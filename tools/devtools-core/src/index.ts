@@ -2,8 +2,10 @@ export { PACK_FORMAT, PackError, parsePack, slugify } from './lib/pack';
 export type { Pack, PackEnvironment, PackRule, PackRuleMatch, Situation } from './lib/pack';
 export { CHAOS_LEVELS, PREVIEW_ID, compileSituations, packOperations, resolveBase, splitRuleUrl, urlMatchesPattern } from './lib/compile';
 export type { ActiveSituation, ChaosSetting, CompiledSituations, Preview, ResolvedBase, SiteSetup } from './lib/compile';
-export { defaultValue, describeSchema, inferSchema, resolveSchema, responseSchemaFor } from './lib/schema';
-export type { FieldSchema, SchemaRef } from './lib/schema';
+export { defaultValue, describeSchema, inferSchema, operationFor, resolveSchema, responseKeyFor, responseSchemaFor, sampleValue } from './lib/schema';
+export type { FieldSchema, OperationRef, RequestTarget, SchemaRef } from './lib/schema';
+export { SpecError, humanize, isOpenApiSpec, specToPack, toScreamingSnake } from './lib/spec';
+export type { SpecToPackOptions } from './lib/spec';
 export { EMOJI_TEXT, LONG_TEXT, MANY_ITEMS, RTL_TEXT, edgeCases } from './lib/edge-cases';
 export type { EdgeCase } from './lib/edge-cases';
 export { findOperation, suggestBaseUrls } from './lib/base-url-suggestions';
@@ -31,6 +33,8 @@ export {
   PAGE_EVENTS,
   PAGE_PORT,
   PANEL_PORT_PREFIX,
+  PackReceiver,
+  PackSender,
   isEnvelope,
   sitePattern,
 } from './lib/shell-messages';
@@ -41,7 +45,9 @@ export type {
   PanelEnvelope,
   PanelNotice,
   PanelRequest,
+  PackRef,
   PacksState,
+  SentPacksState,
   ShellMessage,
   SiteState,
 } from './lib/shell-messages';

@@ -308,10 +308,12 @@ test('a whole-API situation, then removing the pack', async () => {
 });
 
 test('a file that is not a pack is refused with a reason', async () => {
-  await panel.getByTestId('pack-file').setInputFiles({ name: 'not-a-pack.json', mimeType: 'application/json', buffer: Buffer.from('{"openapi":"3.0.0"}') });
+  await panel.getByTestId('pack-file').setInputFiles({ name: 'not-a-pack.json', mimeType: 'application/json', buffer: Buffer.from('{"name":"x"}') });
   await expect(panel.getByTestId('error')).toHaveText('pack: is missing: this is not a pack file');
+  await panel.getByTestId('pack-file').setInputFiles({ name: 'empty-spec.json', mimeType: 'application/json', buffer: Buffer.from('{"openapi":"3.0.0"}') });
+  await expect(panel.getByTestId('error')).toHaveText('The spec has no paths: there is nothing to mock.');
   await panel.getByTestId('pack-file').setInputFiles({ name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{') });
-  await expect(panel.getByTestId('error')).toHaveText('broken.json is not a JSON file.');
+  await expect(panel.getByTestId('error')).toHaveText('broken.json is neither a pack nor an OpenAPI spec: it is not JSON or YAML.');
 });
 
 test('turning the site off goes back to the start', async () => {

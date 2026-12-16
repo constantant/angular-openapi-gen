@@ -10,6 +10,9 @@
       "executor": "@angular/build:application",
       "outputs": ["{options.outputPath}"],
       "defaultConfiguration": "production",
+      "metadata": {
+        "description": "Builds the v2 panels (served by the extension at app/app.html). Critical CSS is not inlined: the extension CSP forbids the inline onload handler it needs."
+      },
       "options": {
         "outputPath": "dist/apps/devtools-panel-v2",
         "browser": "apps/devtools-panel-v2/src/main.ts",
@@ -20,7 +23,8 @@
           "input": "apps/devtools-panel-v2/src/index.html",
           "output": "app.html"
         },
-        "baseHref": "/app/"
+        "baseHref": "/app/",
+        "webWorkerTsConfig": "apps/devtools-panel-v2/tsconfig.worker.json"
       },
       "configurations": {
         "production": {
@@ -51,9 +55,6 @@
           "extractLicenses": false,
           "sourceMap": true
         }
-      },
-      "metadata": {
-        "description": "Builds the v2 panels (served by the extension at app/app.html). Critical CSS is not inlined: the extension CSP forbids the inline onload handler it needs."
       }
     },
     "serve": {

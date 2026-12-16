@@ -1,4 +1,4 @@
-import { Validator, type Schema } from '@cfworker/json-schema';
+import { dereference, initialBaseURI, validate, type Schema } from '@cfworker/json-schema';
 import type { MockAnswer, MockBehavior, TrafficEntry } from '@constantant/openapi-resource-mocks/runtime';
 import { resolveBase, splitRuleUrl } from './compile';
 import type { Pack } from './pack';
@@ -14,6 +14,9 @@ export interface ContractProblem {
 export interface IndexedOperation {
   packId: string;
   operationId: string;
+  /** The endpoint key the pack's rules give it, and its group (tag). */
+  key?: string;
+  tag?: string;
   method: string;
   /** Absolute base (made absolute against the page) and the path template under it. */
   base: string;
@@ -65,6 +68,8 @@ export function operationIndex(packs: readonly Pack[], pageUrl: string, bases: R
         out.set(id, {
           packId: pack.id,
           operationId,
+          ...(rule.key ? { key: rule.key } : {}),
+          ...(rule.operation?.tag ? { tag: rule.operation.tag } : {}),
           method,
           base: absolute,
           path: split.path,
@@ -158,18 +163,52 @@ function readablePath(location: string): string {
 /** Keywords that only say "something below failed": dropped when a problem below them is reported. */
 const WRAPPERS = new Set(['properties', 'items', 'prefixItems', 'additionalItems', '$ref', 'allOf', 'if', 'then', 'else', 'dependentSchemas', 'patternProperties', 'unevaluatedItems', 'unevaluatedProperties', 'contains', 'propertyNames']);
 
-const validators = new WeakMap<object, Map<object | undefined, Validator>>();
+/** A schema checked against: its JSON Schema form, and the lookup of the components its `$ref`s point into. */
+interface Checker {
+  schema: Schema;
+  lookup: Record<string, Schema | boolean>;
+}
 
-function validatorFor(schema: object, components: object | undefined): Validator {
-  let byComponents = validators.get(schema);
-  if (!byComponents) validators.set(schema, (byComponents = new Map()));
-  let validator = byComponents.get(components);
-  if (!validator) {
-    const root = { ...(toJsonSchema(schema) as Record<string, unknown>), ...(components ? { components: toJsonSchema(components) } : {}) };
-    validator = new Validator(root as Schema, '2019-09', false);
-    byComponents.set(components, validator);
+/**
+ * The components of a pack, dereferenced once: every response schema of the pack is checked against the same lookup
+ * (dereferencing them again per schema made a big spec take seconds). Keyed by the components object, and by its
+ * text for a copy of the same pack (each update from the service worker brings new objects).
+ */
+const componentLookups = new WeakMap<object, Record<string, Schema | boolean>>();
+const lookupsByText = new Map<string, Record<string, Schema | boolean>>();
+const LOOKUPS_KEPT = 8;
+const NO_COMPONENTS = {};
+function lookupFor(components: object | undefined): Record<string, Schema | boolean> {
+  const key = components ?? NO_COMPONENTS;
+  let lookup = componentLookups.get(key);
+  if (lookup) return lookup;
+  const text = components ? JSON.stringify(components) : '';
+  lookup = lookupsByText.get(text);
+  if (!lookup) {
+    lookup = dereference({ components: components ? toJsonSchema(components) : {} } as Schema);
+    lookupsByText.set(text, lookup);
+    if (lookupsByText.size > LOOKUPS_KEPT) lookupsByText.delete(lookupsByText.keys().next().value as string);
   }
-  return validator;
+  componentLookups.set(key, lookup);
+  return lookup;
+}
+
+/** Each schema in its JSON Schema form, registered in a lookup under a pointer of its own, by lookup. */
+const converted = new WeakMap<object, WeakMap<object, Schema>>();
+let registered = 0;
+
+function checkerFor(schema: object, components: object | undefined): Checker {
+  const lookup = lookupFor(components);
+  let bySchema = converted.get(lookup);
+  if (!bySchema) converted.set(lookup, (bySchema = new WeakMap()));
+  let jsonSchema = bySchema.get(schema);
+  if (!jsonSchema) {
+    jsonSchema = toJsonSchema(schema) as Schema;
+    // Its `$ref`s (`#/components/…`) resolve against the components document the lookup was made from.
+    dereference(jsonSchema, lookup, initialBaseURI, `/__checked/${registered++}`);
+    bySchema.set(schema, jsonSchema);
+  }
+  return { schema: jsonSchema, lookup };
 }
 
 /**
@@ -180,7 +219,11 @@ export function checkValue(schema: unknown, value: unknown, components?: Pack['c
   if (!schema || typeof schema !== 'object') return [];
   let errors: Array<{ instanceLocation: string; keyword: string; error: string }>;
   try {
-    errors = validatorFor(schema, components).validate(value).errors;
+    const checker = checkerFor(schema, components);
+    // Stopping at the first problem is much faster on big schemas; most values fit.
+    if (validate(value, checker.schema, '2019-09', checker.lookup, true).valid) return [];
+    // Not shortcut: every problem is wanted. The low-level validate takes the shared lookup (see lookupFor).
+    errors = validate(value, checker.schema, '2019-09', checker.lookup, false).errors;
   } catch (error) {
     return [{ path: '', message: `The spec's schema cannot be checked: ${error instanceof Error ? error.message : String(error)}` }];
   }
@@ -238,6 +281,8 @@ export interface StaleAnswer {
   problems: ContractProblem[];
 }
 
+const packChecks = new WeakMap<Pack, StaleAnswer[]>();
+
 /** Each answer of a behavior that has a body, with its status. */
 function bodies(action: MockAnswer): Array<{ status: number; value: unknown }> {
   if ('sequence' in action) return action.sequence.flatMap((step) => bodies(step));
@@ -252,6 +297,9 @@ function bodies(action: MockAnswer): Array<{ status: number; value: unknown }> {
  * since the pack was written, or a value was edited by hand). Rules without an operation or schema are not checked.
  */
 export function checkPack(pack: Pack): StaleAnswer[] {
+  // Panels ask on every update; a pack that did not change is the same object (see PackReceiver).
+  const known = packChecks.get(pack);
+  if (known) return known;
   const out: StaleAnswer[] = [];
   for (const situation of pack.situations) {
     for (const rule of situation.rules) {
@@ -265,6 +313,7 @@ export function checkPack(pack: Pack): StaleAnswer[] {
       }
     }
   }
+  packChecks.set(pack, out);
   return out;
 }
 

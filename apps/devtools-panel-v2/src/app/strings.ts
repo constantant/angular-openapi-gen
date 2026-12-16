@@ -29,16 +29,18 @@ export const S = {
 
   packsEmptyTitle: 'Open a pack',
   packsEmptyText:
-    'A pack is a file from your developers with the situations this app can be put in. Paste its link or choose the file.',
+    'A pack is a file from your developers with the situations this app can be put in. Paste its link or choose the file. The API’s OpenAPI spec (JSON or YAML) works too: situations are made from it.',
   packLabel: 'Pack',
-  addPack: 'Add a pack',
-  packUrl: 'Link to a pack',
-  packUrlPlaceholder: 'https://…/api.pack.json',
+  addPack: 'Add a pack or spec',
+  packUrl: 'Link to a pack or an OpenAPI spec',
+  packUrlPlaceholder: 'https://…/api.pack.json or openapi.yaml',
   load: 'Load',
   chooseFile: 'Choose a file…',
+  reading: 'Reading…',
   cancel: 'Cancel',
   removePack: 'Remove pack',
-  notJson: (from: string) => `${from} is not a JSON file.`,
+  notJson: (from: string) =>
+    `${from} is neither a pack nor an OpenAPI spec: it is not JSON or YAML.`,
   loadFailed: (url: string, status: number) =>
     `Could not load ${url} (HTTP ${status}).`,
   onOfTotal: (on: number, total: number) => `${on} of ${total} on`,
@@ -153,6 +155,13 @@ export const S = {
   editAs: 'Edit as',
   form: 'Form',
   json: 'JSON',
+  fillFromSpec: 'Fill from the spec',
+  fillSample: 'Example from spec',
+  fillSampleHint:
+    'Replace the answer with an example made from the spec: its own examples where it has them, every field filled.',
+  fillRequired: 'Required only',
+  fillRequiredHint:
+    'Replace the answer with only the fields the spec requires, each with a plain value.',
   noSchema: 'Form from the data',
   noSchemaHint: 'No spec for this answer: the form follows the data itself.',
   formatJson: 'Format',
@@ -276,6 +285,7 @@ export const S = {
       ? '1 situation does not match the API description any more.'
       : `${n} situations do not match the API description any more.`,
   staleHint: 'Developers can see why in the DevTools panel’s Contract tab.',
+  andMore: (n: number) => `and ${n} more`,
   drift: 'Not as the spec says',
   driftHint: 'The real API answered something its spec does not describe.',
   driftChecked: (operationId: string, key: string) =>
@@ -285,7 +295,7 @@ export const S = {
   tabContract: 'Contract',
   contractTitle: 'What the real API answered, against its spec',
   contractEmpty:
-    'No real answer could be checked yet: it needs a pack with response schemas (generated with --emitPack) and a request to one of its operations.',
+    'No real answer could be checked yet: it needs an OpenAPI spec, or a pack with response schemas (generated with --emitPack), and a request to one of its operations.',
   contractOperation: (checked: number, drifted: number) =>
     `${checked} checked, ${drifted} not as the spec says`,
   packCheckTitle: 'Situations that do not fit their own pack’s schemas',
@@ -340,6 +350,13 @@ export const S = {
           : `Chrome says: ${state}.`,
 
   // Import (developers' panel).
+  fromSpec: 'From the spec',
+  specFilterLabel: 'Find an operation',
+  specFilterPlaceholder: 'Filter by method, path or name',
+  specOperationsNone:
+    'No operations yet: add the API’s OpenAPI spec or a pack in Situations.',
+  specOperationsNoMatch: 'No operation matches.',
+  noResponseSchema: 'no response schema',
   fromCurl: 'Add from cURL',
   curlLabel: 'cURL command',
   curlPlaceholder:

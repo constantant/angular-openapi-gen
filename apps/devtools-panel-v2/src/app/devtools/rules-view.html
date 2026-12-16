@@ -11,6 +11,15 @@
   <button
     type="button"
     class="quiet"
+    data-testid="add-from-spec"
+    [attr.aria-expanded]="showSpec()"
+    (click)="showSpec.set(!showSpec())"
+  >
+    {{ S.fromSpec }}
+  </button>
+  <button
+    type="button"
+    class="quiet"
     data-testid="add-curl"
     (click)="showCurl.set(!showCurl())"
   >
@@ -60,6 +69,52 @@
     </div>
   </details>
 </div>
+
+@if (showSpec()) {
+  <section class="add spec" data-testid="spec-operations">
+    <label class="visually-hidden" for="spec-filter">{{
+      S.specFilterLabel
+    }}</label>
+    <input
+      id="spec-filter"
+      type="search"
+      data-testid="spec-filter"
+      [placeholder]="S.specFilterPlaceholder"
+      [value]="specFilter()"
+      (input)="specFilter.set($any($event.target).value)"
+    />
+    <ul>
+      @for (
+        item of specOperations();
+        track item.op.packId + item.op.method + item.op.path
+      ) {
+        <li>
+          <button
+            type="button"
+            [attr.data-operation]="item.op.operationId"
+            [title]="item.pack + ' · ' + item.op.operationId"
+            (click)="fromSpec(item.op)"
+          >
+            <span class="method">{{ item.op.method }}</span>
+            <code>{{ item.op.path }}</code>
+            <span class="muted">{{ item.summary }}</span>
+            @if (!item.hasSchema) {
+              <span class="muted">· {{ S.noResponseSchema }}</span>
+            }
+          </button>
+        </li>
+      } @empty {
+        <li class="muted" data-testid="spec-operations-empty">
+          {{
+            contractIndexEmpty()
+              ? S.specOperationsNone
+              : S.specOperationsNoMatch
+          }}
+        </li>
+      }
+    </ul>
+  </section>
+}
 
 @if (showCurl()) {
   <form
@@ -180,11 +235,17 @@
           <input
             type="number"
             data-testid="rule-status"
+            list="rule-statuses"
             min="100"
             max="599"
             [value]="status() ?? ''"
             (input)="status.set($any($event.target).valueAsNumber)"
           />
+          <datalist id="rule-statuses">
+            @for (code of statuses(); track code) {
+              <option [value]="code"></option>
+            }
+          </datalist>
         </label>
         <label>
           {{ S.delayLabel }}

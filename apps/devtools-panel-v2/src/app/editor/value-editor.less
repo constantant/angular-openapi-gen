@@ -6,6 +6,7 @@
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   align-items: center;
 
@@ -26,6 +27,17 @@
 
   .format {
     margin-left: auto;
+  }
+
+  .fill {
+    display: flex;
+    gap: 2px;
+    margin-left: auto;
+  }
+
+  .fill ~ .muted,
+  .fill ~ .format {
+    margin-left: 0;
   }
 }
 

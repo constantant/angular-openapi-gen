@@ -68,14 +68,18 @@ tools/
   devtools-core/              # internal, not published: framework-free v2 extension logic — pack format and
                               # validation (parsePack), environments, compileSituations, applyEndpoints, schemas and
                               # edge cases, replays (buildReplay / replayToPack) with redaction, HAR and cURL import,
-                              # export to Playwright / Vitest / a pack, contract drift (driftOf, checkPack, valueDiff),
+                              # export to Playwright / Vitest / a pack, OpenAPI 3 / Swagger 2 spec → pack (specToPack),
+                              # sampleValue (an example from a schema), contract drift (driftOf, checkPack, valueDiff),
                               # v1 migration (migrateV1, v1ScenarioToPack), locateJson (problem → place in the JSON
                               # text), the shell messages and the panels' connection
 
   openapi-resource-devtools-v2/ # v2 extension (preview, not released): optional host permissions, relay-only SW,
-                              # packs and situations per site, page indicator + badge, side panel (toolbar icon,
+                              # packs (or an OpenAPI spec, JSON / YAML) and situations per site, page indicator + badge,
+                              # side panel (toolbar icon,
                               # apps/devtools-panel-v2; Report and Open replay), DevTools panel (traffic, rules,
-                              # breakpoints, export, cURL, Contract tab with drift, CodeMirror JSON editor with spec
+                              # breakpoints, export, cURL, From the spec (start an answer for any operation, filled
+                              # from its schema; Example from spec / Required only), Contract tab with drift,
+                              # CodeMirror JSON editor with spec
                               # problems marked in place, AI answers via @anthropic-ai/sdk /
                               # Chrome Prompt API / Ollama; same app); moves v1's storage into
                               # packs once;

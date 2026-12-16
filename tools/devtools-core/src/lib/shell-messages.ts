@@ -18,7 +18,7 @@ export type PanelRequest =
   /** Stop running on the site; the open page keeps the patch until it reloads. */
   | { type: 'disable-site'; origin: string }
   /** The packs, and what the site has set from them. */
-  | { type: 'get-packs'; origin: string }
+  | { type: 'get-packs'; origin: string; fresh?: boolean }
   /** Keep a pack (checked by the service worker); one with the same id is replaced. */
   | { type: 'add-pack'; origin: string; pack: unknown }
   | { type: 'remove-pack'; origin: string; packId: string }
@@ -45,8 +45,57 @@ export type PanelNotice =
   /** The tab's page connected (it loaded, or reconnected after the service worker slept): say hello again. */
   | { type: 'page-attached' }
   | { type: 'page-detached' }
-  | { type: 'packs'; packs: PacksState }
+  /** A pack the panel already has at that revision is sent as a {@link PackRef} (see {@link PackSender}). */
+  | { type: 'packs'; packs: SentPacksState }
   | { type: 'error'; message: string };
+
+/** A pack a panel was already sent at this revision: it keeps its copy (packs from big specs are megabytes). */
+export interface PackRef {
+  id: string;
+  revision: string;
+  same: true;
+}
+
+/** {@link PacksState} as sent: packs the panel has are references. */
+export type SentPacksState = Omit<PacksState, 'packs'> & { packs: Array<Pack | PackRef> };
+
+const isRef = (pack: Pack | PackRef): pack is PackRef => (pack as PackRef).same === true;
+
+/** The service worker's side, one per panel: each pack is sent whole once per revision, then as a reference. */
+export class PackSender {
+  private readonly sent = new Map<string, string>();
+
+  send(state: PacksState): SentPacksState {
+    return {
+      ...state,
+      packs: state.packs.map((pack) => {
+        if (!pack.revision) return pack;
+        if (this.sent.get(pack.id) === pack.revision) return { id: pack.id, revision: pack.revision, same: true };
+        this.sent.set(pack.id, pack.revision);
+        return pack;
+      }),
+    };
+  }
+}
+
+/**
+ * The panel's side: references are replaced with the packs received earlier (the same objects, so what is worked
+ * out from a pack can be kept while it does not change). `undefined` when a reference is to a pack never received.
+ */
+export class PackReceiver {
+  private known = new Map<string, Pack>();
+
+  receive(state: SentPacksState): PacksState | undefined {
+    const packs: Pack[] = [];
+    for (const pack of state.packs) {
+      const found = isRef(pack) ? this.known.get(pack.id) : pack;
+      if (!found || (isRef(pack) && found.revision !== pack.revision)) return undefined;
+      packs.push(found);
+    }
+    this.known = new Map(packs.map((pack) => [pack.id, pack]));
+    return { ...state, packs };
+  }
+}
 
 /** What the panel shows about packs for one site. */
 export interface PacksState {

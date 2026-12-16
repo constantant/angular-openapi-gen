@@ -3,10 +3,14 @@ import {
   isV1Scenario,
   v1ScenarioToPack,
 } from '@angular-openapi-gen/devtools-core';
+import { readPack, type ReadPackResult } from '../read-pack';
 import { SITE_STORE } from '../site-store';
 import { S } from '../strings';
 
-/** Loads a pack from a link or a file and hands it to the service worker, which checks it. */
+/**
+ * Loads a pack from a link or a file and hands it to the service worker, which checks it. An OpenAPI spec (JSON or
+ * YAML; OpenAPI 3 or Swagger 2.0) is made into a pack first, and a scenario file of version 1 too.
+ */
 @Component({
   selector: 'app-add-pack',
   template: `
@@ -33,11 +37,17 @@ import { S } from '../strings';
         {{ S.chooseFile }}
         <input
           type="file"
-          accept=".json,application/json"
+          accept=".json,.yaml,.yml,application/json,application/yaml,text/yaml"
           data-testid="pack-file"
+          [disabled]="loading()"
           (change)="loadFile($event)"
         />
       </label>
+      @if (loading()) {
+        <span class="muted" role="status" data-testid="pack-reading">{{
+          S.reading
+        }}</span>
+      }
       @if (cancellable()) {
         <button type="button" class="quiet" (click)="done.emit()">
           {{ S.cancel }}
@@ -87,7 +97,7 @@ export class AddPack {
     try {
       const response = await fetch(url);
       if (!response.ok) throw new Error(S.loadFailed(url, response.status));
-      if (this.hand(await response.text(), url)) this.url.set('');
+      if (await this.hand(await response.text(), url)) this.url.set('');
     } catch (error) {
       this.store.showError(error);
     } finally {
@@ -99,17 +109,27 @@ export class AddPack {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (file) this.hand(await file.text(), file.name);
+    if (file) await this.hand(await file.text(), file.name);
   }
 
-  private hand(text: string, from: string): boolean {
-    let pack: unknown;
+  private async hand(text: string, from: string): Promise<boolean> {
+    this.loading.set(true);
+    let read: ReadPackResult;
     try {
-      pack = JSON.parse(text);
-    } catch {
-      this.store.showError(S.notJson(from));
+      read = await readPack(text, /^https?:/.test(from) ? from : undefined);
+    } catch (error) {
+      this.store.showError(error);
+      return false;
+    } finally {
+      this.loading.set(false);
+    }
+    if (!read.ok) {
+      this.store.showError(
+        read.reason === 'spec' ? read.message : S.notJson(from),
+      );
       return false;
     }
+    const pack = read.value;
     if (isV1Scenario(pack)) {
       // A scenario file from version 1: its keys are found in the site's packs.
       const state = this.store.packs();

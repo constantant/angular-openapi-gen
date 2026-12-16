@@ -6,6 +6,7 @@ import {
   type Signal,
 } from '@angular/core';
 import {
+  PackReceiver,
   sitePattern,
   type ChaosSetting,
   type Preview,
@@ -73,6 +74,8 @@ export const SITE_STORE = new InjectionToken<SiteStore>('SITE_STORE', {
     const pageConnected = signal(false);
     const observed = signal<readonly ObservedRequest[]>([]);
     const error = signal('');
+    /** Packs the service worker sent earlier, for the ones it now sends as references (the same objects). */
+    const receiver = new PackReceiver();
 
     const phase = computed<SitePhase>(() => {
       if (!shell) return 'loopback';
@@ -100,9 +103,19 @@ export const SITE_STORE = new InjectionToken<SiteStore>('SITE_STORE', {
         case 'site':
           if (notice.site.origin === origin()) site.set(notice.site);
           break;
-        case 'packs':
-          if (notice.packs.origin === origin()) packs.set(notice.packs);
+        case 'packs': {
+          if (notice.packs.origin !== origin()) break;
+          const received = receiver.receive(notice.packs);
+          // A reference to a pack this panel never got: ask for every pack whole.
+          if (received) packs.set(received);
+          else
+            send({
+              type: 'get-packs',
+              origin: notice.packs.origin,
+              fresh: true,
+            });
           break;
+        }
         case 'page-attached':
           pageConnected.set(true);
           break;

@@ -1,5 +1,7 @@
-// Packs and what each site has set from them, kept in chrome.storage.local. Small: a pack is a few KB to a few
-// hundred. Updates are queued, so two quick clicks cannot overwrite each other.
+// Packs and what each site has set from them, kept in chrome.storage.local. A pack is a few KB, or several MB when
+// it was made from a big spec (GitHub's: 7.5 MB), so they are kept in memory once read, written only when a pack
+// changes (switching a situation writes the setups alone), and each carries a revision so panels get it once.
+// Updates are queued, so two quick clicks cannot overwrite each other.
 import {
   compileSituations,
   parsePack,
@@ -46,9 +48,38 @@ export async function setDemo(enabled: boolean): Promise<void> {
 type Packs = Record<string, Pack>;
 type Setups = Record<string, SiteSetup>;
 
+/** What is stored, once read; kept in step with storage, whoever writes it (this worker, another page, a test). */
+let cache: { packs: Packs; setups: Setups } | undefined;
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local' || !cache) return;
+  if (PACKS_KEY in changes) cache = { ...cache, packs: withRevisions((changes[PACKS_KEY].newValue as Packs | undefined) ?? {}) };
+  if (SETUPS_KEY in changes) cache = { ...cache, setups: (changes[SETUPS_KEY].newValue as Setups | undefined) ?? {} };
+});
+
+/** Packs stored before revisions get one that stays the same while nothing rewrites them. */
+function withRevisions(packs: Packs): Packs {
+  for (const [id, pack] of Object.entries(packs)) if (!pack.revision) packs[id] = { ...pack, revision: `stored-${id}` };
+  return packs;
+}
+
+/** A new revision for a pack that is (re)stored. */
+const revised = (pack: Pack): Pack => ({ ...pack, revision: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` });
+
 async function read(): Promise<{ packs: Packs; setups: Setups }> {
+  if (cache) return cache;
   const stored = await chrome.storage.local.get([PACKS_KEY, SETUPS_KEY]);
-  return { packs: (stored[PACKS_KEY] as Packs | undefined) ?? {}, setups: (stored[SETUPS_KEY] as Setups | undefined) ?? {} };
+  cache = { packs: withRevisions((stored[PACKS_KEY] as Packs | undefined) ?? {}), setups: (stored[SETUPS_KEY] as Setups | undefined) ?? {} };
+  return cache;
+}
+
+async function write(values: Record<string, unknown>): Promise<void> {
+  try {
+    await chrome.storage.local.set(values);
+  } catch (error) {
+    cache = undefined;
+    throw error;
+  }
 }
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -60,8 +91,17 @@ function update<T>(change: (data: { packs: Packs; setups: Setups }) => T): Promi
   const next = queue.then(async () => {
     await migrateFromV1();
     const data = await read();
-    const result = change(data);
-    await chrome.storage.local.set({ [PACKS_KEY]: data.packs, [SETUPS_KEY]: data.setups });
+    const before = new Map(Object.entries(data.packs));
+    let result: T;
+    try {
+      result = change(data);
+    } catch (error) {
+      cache = undefined; // a change may have been half made: read again next time
+      throw error;
+    }
+    const after = Object.entries(data.packs);
+    const packsChanged = after.length !== before.size || after.some(([id, pack]) => before.get(id) !== pack);
+    await write(packsChanged ? { [PACKS_KEY]: data.packs, [SETUPS_KEY]: data.setups } : { [SETUPS_KEY]: data.setups });
     return result;
   });
   queue = next.catch(() => undefined);
@@ -74,8 +114,8 @@ const setupOf = (setups: Setups, origin: string): SiteSetup => (setups[origin] ?
 export function addPack(input: unknown): Promise<Pack> {
   const pack = parsePack(input); // throws a readable PackError before anything is written
   return update(({ packs }) => {
-    packs[pack.id] = pack;
-    return pack;
+    packs[pack.id] = revised(pack);
+    return packs[pack.id];
   });
 }
 
@@ -144,7 +184,7 @@ export function setChaos(origin: string, chaos: ChaosSetting | null): Promise<vo
 export function openReplay(origin: string, input: unknown): Promise<void> {
   const { pack, setup } = replayToPack(parseReplay(input)); // throws a readable ReplayError before anything is written
   return update(({ packs, setups }) => {
-    packs[REPLAY_PACK_ID] = pack;
+    packs[REPLAY_PACK_ID] = revised(pack);
     const site = setupOf(setups, origin);
     site.active = setup.active;
     delete site.preview;
@@ -171,9 +211,9 @@ async function migrateFromV1(): Promise<void> {
   if (made.length === 0) return;
   const { packs } = await read();
   const added = made.filter((pack) => !packs[pack.id]);
-  for (const pack of added) packs[pack.id] = pack;
+  for (const pack of added) packs[pack.id] = revised(pack);
   const record: V1MigrationRecord = { at: Date.now(), packs: added.map((p) => p.id), skipped };
-  await chrome.storage.local.set({ [PACKS_KEY]: packs, [MIGRATED_KEY]: record });
+  await write({ [PACKS_KEY]: packs, [MIGRATED_KEY]: record });
   v1Checked = true;
   const session = await chrome.storage.session.get(null).catch(() => ({}) as Record<string, unknown>);
   const catches = Object.keys(session).filter((key) => key.startsWith('oarm_catch_'));

@@ -76,6 +76,60 @@ describe('SidePanel', () => {
     expect(testId('all-off')?.hasAttribute('disabled')).toBe(true);
   });
 
+  it('takes an OpenAPI spec in YAML for a pack', async () => {
+    await open({ packs: [], bases: {} });
+    const input = testId('pack-file') as HTMLInputElement;
+    const yaml = [
+      'openapi: 3.0.3',
+      'info: { title: Pets API, version: "1" }',
+      'servers: [{ url: "https://api.shop.test/v1" }]',
+      'paths:',
+      '  /pets:',
+      '    get:',
+      '      operationId: listPets',
+      '      responses:',
+      '        "200":',
+      '          description: ok',
+      '          content:',
+      '            application/json:',
+      '              schema: { type: array, items: { type: string } }',
+    ].join('\n');
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new File([yaml], 'openapi.yaml', { type: 'application/yaml' })],
+    });
+    input.dispatchEvent(new Event('change'));
+    await render();
+    await render();
+    const request = last(shell.requests) as {
+      type: string;
+      pack: { id: string; situations: Array<{ id: string }> };
+    };
+    expect(request.type).toBe('add-pack');
+    expect(request.pack.id).toBe('pets-api');
+    expect(request.pack.situations.map((s) => s.id)).toEqual([
+      'listPets:example',
+      'listPets:empty',
+      'listPets:slow',
+      'api:unreachable',
+      'api:500',
+    ]);
+
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [
+        new File(
+          ['openapi: 3.0.3\ninfo: { title: x }\npaths: {}'],
+          'empty.yaml',
+        ),
+      ],
+    });
+    input.dispatchEvent(new Event('change'));
+    await render();
+    await render();
+    expect(testId('error')?.textContent).toContain('The spec has no paths');
+  });
+
   it('shows the pack, where its API is, and its situations by group', async () => {
     await open({
       setup: { active: [{ packId: 'shop', situationId: 'cart:empty' }] },
@@ -245,5 +299,48 @@ describe('SidePanel', () => {
     });
     expect(testId('stale-situations')?.textContent).toContain('1 situation');
     expect(testId('stale-situations')?.textContent).toContain('Empty cart');
+    expect(testId('stale-more')).toBeNull();
+  });
+
+  it('names three stale situations and folds the rest, and keeps a long description to two lines', async () => {
+    const stale = Array.from({ length: 5 }, (_, i) => ({
+      id: `s${i}`,
+      title: `Stale ${i}`,
+      rules: [
+        {
+          match: { method: 'GET', url: '{base}/cart' },
+          action: { value: { lines: [] } },
+          operation: { operationId: 'getCart' },
+        },
+      ],
+    }));
+    await open({
+      packs: [
+        {
+          ...SHOP_PACK,
+          description: 'Long. '.repeat(200),
+          operations: {
+            getCart: {
+              responses: { '200': { type: 'object', required: ['items'] } },
+            },
+          },
+          situations: stale,
+        },
+      ],
+    });
+    const notice = testId('stale-situations');
+    expect(notice?.querySelector('p')?.textContent).toContain(
+      'Stale 0; Stale 1; Stale 2',
+    );
+    expect(notice?.querySelector('p')?.textContent).not.toContain('Stale 3');
+    expect(testId('stale-more')?.querySelector('summary')?.textContent).toBe(
+      'and 2 more',
+    );
+    expect(
+      [...(testId('stale-more')?.querySelectorAll('li') ?? [])].map(
+        (li) => li.textContent,
+      ),
+    ).toEqual(['Stale 3', 'Stale 4']);
+    expect($('.description')?.getAttribute('title')).toContain('Long.');
   });
 });
