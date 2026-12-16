@@ -193,6 +193,13 @@ which specs have; the validate-and-repair loop covers them. The control sits und
 held-request editor (developers only; not in the side panel). The e2e answers the Messages API from Playwright and
 checks what is sent: the schema and the words, nothing from the page.
 
+Code editor (phase 8): the value editor's JSON tab is CodeMirror 6, as in v1, in its own lazily loaded chunk (a plain
+text area until it arrives, or if it cannot load; what was typed carries over). Colours come from the panel's theme
+variables, so it follows light and dark. Problems are marked in place: where the text stops being JSON (CodeMirror's
+own parse), and each `checkValue` problem against the pack's schema, placed by `locateJson` in `devtools-core` (a
+readable path back to its place in the text; objects and arrays are marked at their opening bracket). The same
+problems are listed under the editor, in the form tab too. Tab is left to move focus, not to indent.
+
 ### Concepts in plain language
 
 | Concept | Who sees it | What it is |

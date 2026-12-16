@@ -20,6 +20,18 @@
   @if (mode() === 'form' && !hasSchema()) {
     <span class="muted" [title]="S.noSchemaHint">{{ S.noSchema }}</span>
   }
+  @if (mode() === 'json') {
+    <button
+      type="button"
+      class="format"
+      [attr.data-testid]="testId() + '-format'"
+      [title]="S.formatJsonHint"
+      [disabled]="!canFormat()"
+      (click)="formatText()"
+    >
+      {{ S.formatJson }}
+    </button>
+  }
 </div>
 @if (mode() === 'form') {
   <div class="form" [attr.data-testid]="testId() + '-fields'">
@@ -31,18 +43,34 @@
     />
   </div>
 } @else {
-  <label class="visually-hidden" [for]="testId() + '-text'">{{
-    S.bodyLabel
-  }}</label>
-  <textarea
-    [id]="testId() + '-text'"
-    [attr.data-testid]="testId()"
+  <app-code-editor
+    [testId]="testId()"
+    [inputId]="testId() + '-text'"
+    [label]="S.bodyLabel"
     [rows]="rows()"
-    spellcheck="false"
-    [value]="text()"
-    (input)="typed($any($event.target).value)"
-  ></textarea>
+    [text]="text()"
+    [parseError]="error()"
+    [marks]="marks()"
+    (typed)="typed($event)"
+  />
 }
 @if (error(); as message) {
   <p class="warning" role="alert">{{ message }}</p>
+} @else if (problems().length) {
+  <div class="problems" [attr.data-testid]="testId() + '-problems'">
+    <p>{{ S.specProblems(problems().length) }}</p>
+    <ul>
+      @for (problem of listed(); track $index) {
+        <li>
+          @if (problem.path) {
+            <code>{{ problem.path }}</code>:
+          }
+          {{ problem.message }}
+        </li>
+      }
+      @if (unlisted(); as n) {
+        <li class="muted">{{ S.moreProblems(n) }}</li>
+      }
+    </ul>
+  </div>
 }

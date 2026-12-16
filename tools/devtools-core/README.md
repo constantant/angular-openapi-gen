@@ -51,6 +51,8 @@ published. The service worker, the page script and the panels all use it; it is 
   situation per panel-managed endpoint with an answer set ("…: as set in v1") or in catch mode (a breakpoint), and a
   "Scenarios (from v1)" pack with a situation per saved scenario. A v1 scenario file is turned into a pack by looking
   its keys up in the site's packs. What cannot be placed (no method or path known) is listed in `skipped`.
+- `locateJson(text, path)` / `parseReadablePath(path)`: where the value at a `checkValue` path is in a JSON text
+  (`from`, `to`, and whether it is an object or array), so an editor can mark a problem where it is.
 - `generateValue(options, call)` / `extractJson` / `schemaForPrompt` / `usedComponents` / `isSelfContained`
   (`AI_SYSTEM`): AI generation without a provider. The response schema (with only the components its `$ref`s reach)
   and the user's words go to `call`; the reply is read as JSON (prose and fences allowed), checked with `checkValue`,

@@ -94,7 +94,10 @@ a banner says when requests are waiting for an answer.
   `GET api.shop.test/v1/cart`). The panel then shows the rule.
 - **A waiting request** opens in an editor: Respond (status, delay, body), Fail, Continue to server, or Drop (a
   network error). Bodies are a form, made from the pack's response schema when the endpoint is in a pack, else from
-  the value; a JSON tab edits the text. The choice is remembered. A traffic row hit by chaos is marked.
+  the value; a JSON tab edits the text in CodeMirror (highlighting, folding, bracket matching; loaded on first use, a
+  plain text area until then). The choice is remembered. Whatever the pack's schema does not allow is listed under the
+  editor and underlined in the text where it is, as is the place where the text stops being JSON; **Format** indents
+  it. A traffic row hit by chaos is marked.
 - **Rules**: every endpoint the page has (from the app, a pack or this panel), what it answers, catch mode, held
   requests, request count. Pick one to Respond / Fail (form or JSON, status, delay), or an **edge case** of its
   answer (one click: it is applied and answered), Network error, Timeout, Break,
@@ -130,8 +133,7 @@ It runs in three modes:
 - `app/app.html?surface=devtools&loopback=NAME`: no extension at all; talks over a `BroadcastChannel` to a page of the
   same origin that runs the runtime (`e2e/fixtures/loopback.html`). Handy for working on the panel without DevTools.
 
-Not yet: importing a spec directly (packs bring the schemas), a code editor (v1 has CodeMirror), and keeping a
-panel-made rule across reloads.
+Not yet: importing a spec directly (packs bring the schemas), and keeping a panel-made rule across reloads.
 
 ## Moving from version 1
 

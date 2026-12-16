@@ -69,12 +69,14 @@ tools/
                               # validation (parsePack), environments, compileSituations, applyEndpoints, schemas and
                               # edge cases, replays (buildReplay / replayToPack) with redaction, HAR and cURL import,
                               # export to Playwright / Vitest / a pack, contract drift (driftOf, checkPack, valueDiff),
-                              # v1 migration (migrateV1, v1ScenarioToPack), the shell messages and the panels' connection
+                              # v1 migration (migrateV1, v1ScenarioToPack), locateJson (problem → place in the JSON
+                              # text), the shell messages and the panels' connection
 
   openapi-resource-devtools-v2/ # v2 extension (preview, not released): optional host permissions, relay-only SW,
                               # packs and situations per site, page indicator + badge, side panel (toolbar icon,
                               # apps/devtools-panel-v2; Report and Open replay), DevTools panel (traffic, rules,
-                              # breakpoints, export, cURL, Contract tab with drift, AI answers via @anthropic-ai/sdk /
+                              # breakpoints, export, cURL, Contract tab with drift, CodeMirror JSON editor with spec
+                              # problems marked in place, AI answers via @anthropic-ai/sdk /
                               # Chrome Prompt API / Ollama; same app); moves v1's storage into
                               # packs once;
                               # e2e loads it in Chromium (also api-explorer-e2e:e2e-extension-v2). See its README

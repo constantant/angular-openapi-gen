@@ -8,6 +8,7 @@ import { SAVE_FILE } from '../save-file';
 import {
   emptySnapshot,
   fakeShell,
+  jsonText,
   last,
   packsState,
   site,
@@ -205,7 +206,7 @@ describe('DevtoolsPanel', () => {
       behavior: { value: { items: [5, 5] } },
     });
     await click('[data-testid="rule-value-json"]');
-    expect((testId('rule-value') as HTMLTextAreaElement).value).toBe(
+    expect(jsonText(testId('rule-value'))).toBe(
       '{\n  "items": [\n    5,\n    5\n  ]\n}',
     );
     await click('[data-testid="rule-editor"] [data-action="fail"]');

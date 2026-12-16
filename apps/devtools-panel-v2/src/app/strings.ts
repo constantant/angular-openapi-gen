@@ -155,6 +155,13 @@ export const S = {
   json: 'JSON',
   noSchema: 'Form from the data',
   noSchemaHint: 'No spec for this answer: the form follows the data itself.',
+  formatJson: 'Format',
+  formatJsonHint: 'Indent the JSON',
+  specProblems: (n: number) =>
+    n === 1
+      ? 'The spec does not allow this (1 problem):'
+      : `The spec does not allow this (${n} problems):`,
+  moreProblems: (n: string) => `and ${n} more`,
   formRoot: 'Answer',
   emptyValue: 'Empty (null)',
   removeField: (name: string) => `Remove ${name}`,

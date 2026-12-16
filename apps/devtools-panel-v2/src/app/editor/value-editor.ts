@@ -9,9 +9,21 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import type { SchemaRef } from '@angular-openapi-gen/devtools-core';
+import {
+  MAX_PROBLEMS,
+  checkValue,
+  locateJson,
+  type ContractProblem,
+  type Pack,
+  type SchemaRef,
+} from '@angular-openapi-gen/devtools-core';
 import { S } from '../strings';
+import { CodeEditor } from './code-editor';
+import type { CodeMark } from './codemirror';
 import { FormNode } from './form-node';
+
+/** Problems listed under the editor; the rest are counted. */
+const LISTED_PROBLEMS = 5;
 
 /** Form or JSON, remembered across editors while the panel is open: who picks JSON once wants it everywhere. */
 export const EDITOR_MODE = new InjectionToken('EDITOR_MODE', {
@@ -25,7 +37,7 @@ export const EDITOR_MODE = new InjectionToken('EDITOR_MODE', {
  */
 @Component({
   selector: 'app-value-editor',
-  imports: [FormNode],
+  imports: [FormNode, CodeEditor],
   templateUrl: './value-editor.html',
   styleUrl: './value-editor.less',
 })
@@ -43,6 +55,49 @@ export class ValueEditor {
   /** The JSON text as typed; follows the value when the form (or the parent) changes it. */
   protected readonly text = linkedSignal(() => format(this.value()));
   protected readonly hasSchema = computed(() => this.schema() !== undefined);
+
+  /** What the spec says against the current value. */
+  protected readonly problems = computed<ContractProblem[]>(() => {
+    const ref = this.schema();
+    if (!ref) return [];
+    return checkValue(
+      ref.schema,
+      this.value(),
+      (ref.root as Pack | undefined)?.components,
+    );
+  });
+  protected readonly listed = computed(() =>
+    this.problems().slice(0, LISTED_PROBLEMS),
+  );
+  protected readonly unlisted = computed(() => {
+    const n = this.problems().length - LISTED_PROBLEMS;
+    return n > 0
+      ? this.problems().length >= MAX_PROBLEMS
+        ? `${n}+`
+        : String(n)
+      : '';
+  });
+  /** The problems placed in the JSON text: an object or array is marked at its opening bracket. */
+  protected readonly marks = computed<CodeMark[]>(() => {
+    if (this.error()) return [];
+    const text = this.text();
+    const marks: CodeMark[] = [];
+    for (const problem of this.problems()) {
+      const place = locateJson(text, problem.path);
+      if (!place) continue;
+      marks.push({
+        from: place.from,
+        to: place.container ? place.from + 1 : place.to,
+        message: problem.path
+          ? `${problem.path}: ${problem.message}`
+          : problem.message,
+      });
+    }
+    return marks;
+  });
+  protected readonly canFormat = computed(
+    () => !this.error() && this.text() !== format(this.value()),
+  );
 
   constructor() {
     // A value set from outside (another rule, an edge case) replaces any text that did not parse.
@@ -68,6 +123,10 @@ export class ValueEditor {
         S.notJsonValue(error instanceof Error ? error.message : String(error)),
       );
     }
+  }
+
+  protected formatText(): void {
+    this.text.set(format(this.value()));
   }
 
   /** Sets the value from the text without reformatting the text being typed. */
