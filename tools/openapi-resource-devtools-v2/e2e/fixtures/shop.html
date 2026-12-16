@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pet shop</title>
+    <style>
+      body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #1f1f1f; background: #f6f7f9; }
+      header { display: flex; align-items: center; justify-content: space-between; padding: 16px 32px; background: #fff; border-bottom: 1px solid #e3e5e8; }
+      header h1 { margin: 0; font-size: 20px; }
+      main { padding: 24px 32px; display: grid; gap: 16px; }
+      button { font: inherit; padding: 6px 14px; border-radius: 999px; border: 1px solid #c4c7cc; background: #fff; cursor: pointer; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+      .card { background: #fff; border-radius: 12px; padding: 16px; border: 1px solid #e3e5e8; }
+      .card h2 { margin: 0 0 4px; font-size: 17px; }
+      .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #e6f4ea; color: #137333; font-size: 13px; }
+      .muted { color: #5f6368; }
+      .state { padding: 48px; text-align: center; background: #fff; border-radius: 12px; border: 1px dashed #c4c7cc; }
+      .error { padding: 16px; border-radius: 12px; background: #fce8e6; color: #8c1d18; }
+      .loading { color: #5f6368; }
+    </style>
+  </head>
+  <body>
+    <header><h1>Pet shop</h1><button id="reload" type="button">Refresh</button></header>
+    <main>
+      <p class="muted">Pets available for adoption</p>
+      <section id="view" aria-live="polite"></section>
+    </main>
+    <script>
+      // A small app on the Petstore API under /api/v3, as the spec's server says.
+      const view = document.getElementById('view');
+      const esc = (text) => String(text ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      async function load() {
+        view.innerHTML = '<p class="loading">Loading pets…</p>';
+        try {
+          const response = await fetch('/api/v3/pet/findByStatus?status=available');
+          const body = await response.json().catch(() => null);
+          if (!response.ok) {
+            view.innerHTML = `<div class="error" data-state="error"><strong>Something went wrong (${response.status}).</strong> ${esc(body?.message ?? '')}</div>`;
+            return;
+          }
+          const pets = Array.isArray(body) ? body.filter((pet) => pet && typeof pet === 'object') : [];
+          view.innerHTML = pets.length
+            ? `<div class="grid" data-state="list">${pets.map((pet) => `<article class="card"><h2>${esc(pet.name)}</h2><p class="muted">${esc(pet.category?.name ?? 'Pet')}</p><span class="tag">${esc(pet.status ?? 'available')}</span></article>`).join('')}</div>`
+            : '<div class="state" data-state="empty"><h2>No pets available right now</h2><p class="muted">Check back soon.</p></div>';
+        } catch (error) {
+          view.innerHTML = `<div class="error" data-state="error"><strong>Can’t reach the shop.</strong> ${esc(error.message)}</div>`;
+        }
+      }
+      document.getElementById('reload').addEventListener('click', load);
+      load();
+    </script>
+  </body>
+</html>

@@ -53,6 +53,9 @@ if (!existsSync(join(panels, 'app.html'))) throw new Error(`Build devtools-panel
 cpSync(panels, join(out, 'app'), { recursive: true });
 // The icons are the v1 extension's until v2 has its own.
 cpSync(join(root, 'tools/openapi-resource-devtools/icons'), join(out, 'icons'), { recursive: true });
+// The demo pack offered on first use: the Petstore starter pack the generator writes (--emitPack).
+mkdirSync(join(out, 'demo'), { recursive: true });
+cpSync(join(root, 'libs/petstore-data-access/src/api.pack.json'), join(out, 'demo/petstore.pack.json'));
 if (e2e) cpSync(join(project, 'e2e/fixtures/loopback.html'), join(out, 'loopback.html'));
 
 console.log(`Extension ready → ${out}`);

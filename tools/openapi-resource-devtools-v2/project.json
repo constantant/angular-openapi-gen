@@ -78,6 +78,22 @@
       "metadata": {
         "description": "Loads the unpacked extension in Chromium and drives the panel against a real page, and runs the panel in loopback mode without the extension."
       }
+    },
+    "store-screenshots": {
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        "build-e2e"
+      ],
+      "outputs": [
+        "{workspaceRoot}/dist/tools/openapi-resource-devtools-v2-store"
+      ],
+      "options": {
+        "command": "playwright test --config=store/playwright.config.ts",
+        "cwd": "{projectRoot}"
+      },
+      "metadata": {
+        "description": "Makes the Chrome Web Store screenshots (1280\u00d7800) into dist/tools/openapi-resource-devtools-v2-store."
+      }
     }
   }
 }

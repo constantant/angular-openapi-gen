@@ -43,6 +43,26 @@ describe('SidePanel', () => {
     await render();
   };
 
+  it('offers the demo pack while the site has none, and adds it', async () => {
+    await open({ packs: [] });
+    const demo = { pack: 1, id: 'petstore', name: 'Petstore', situations: [] };
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify(demo)));
+    try {
+      testId('add-demo')?.click();
+      await render();
+      expect(fetchSpy).toHaveBeenCalledWith('../demo/petstore.pack.json');
+      expect(last(shell.requests)).toEqual({
+        type: 'add-pack',
+        origin: ORIGIN,
+        pack: demo,
+      });
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it('offers to allow a site that is off', async () => {
     shell = fakeShell(`${ORIGIN}/cart`);
     TestBed.configureTestingModule({

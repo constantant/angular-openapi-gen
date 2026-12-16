@@ -37,6 +37,46 @@ export const S = {
   load: 'Load',
   chooseFile: 'Choose a file…',
   reading: 'Reading…',
+  demoText:
+    'No pack at hand? The demo pack mocks the Swagger Petstore API. Add it here and use “Try it out” on the Petstore page.',
+  addDemo: 'Add the demo pack',
+  demoSite: 'https://petstore3.swagger.io/',
+  demoSiteLabel: 'Open the Petstore page',
+
+  welcomeTitle: 'API Mocks is installed',
+  welcomeLead:
+    'Put the app you test into situations such as an empty list, an error or a slow server, without changing the app or its server.',
+  welcomeStartTitle: 'Start in four steps',
+  welcomeSteps: [
+    {
+      title: 'Pin the icon.',
+      text: 'Click the puzzle piece in the toolbar and pin API Mocks, so it is one click away.',
+    },
+    {
+      title: 'Open the app you test, then click the icon.',
+      text: 'The API Mocks panel opens beside the page and follows that tab.',
+    },
+    {
+      title: 'Allow it on the site.',
+      text: 'Your browser asks once per site. API Mocks does nothing on sites you have not allowed.',
+    },
+    {
+      title: 'Add a pack and switch situations on.',
+      text: 'A pack comes from your developers as a link or a file; the API’s OpenAPI spec works too. A mark on the page shows while anything is mocked, and All off puts everything back.',
+    },
+  ] as const,
+  welcomeDemoTitle: 'No app at hand? Try the demo',
+  welcomeDemoText:
+    'Open the Swagger Petstore page, click the icon, allow the site, then choose “Add the demo pack”. Switch on “Finds Pets by status: empty list” and use “Try it out” on GET /pet/findByStatus: the answer comes from API Mocks.',
+  welcomeDevTitle: 'For developers',
+  welcomeDevText:
+    'Press F12 and open the API Mocks v2 tab: every request the page makes, rules, breakpoints, answers made from the spec, contract checks and export to Playwright or Vitest tests.',
+  welcomeSafeTitle: 'What it does and does not do',
+  welcomeSafe: [
+    'It runs only on sites you allow, and only answers the requests of the packs you switch on. Everything else reaches the real server.',
+    'Packs, settings and reports stay in this browser. Nothing is uploaded; a report is a file you save and share yourself.',
+    'AI answers in the DevTools panel are off until you add your own key; then only the schema and your words are sent.',
+  ] as const,
   cancel: 'Cancel',
   removePack: 'Remove pack',
   notJson: (from: string) =>

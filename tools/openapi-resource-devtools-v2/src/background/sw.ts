@@ -217,6 +217,12 @@ function connectPanel(port: chrome.runtime.Port, tabId: number): void {
   if (pages.has(tabId)) port.postMessage({ kind: 'shell', message: { type: 'page-attached' } });
 }
 
+// First install: a tab that says where the extension is and how to start (updates open nothing).
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === chrome.runtime.OnInstalledReason.INSTALL)
+    void chrome.tabs.create({ url: chrome.runtime.getURL('app/app.html?surface=welcome') });
+});
+
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name === PAGE_PORT) {
     connectPage(port);

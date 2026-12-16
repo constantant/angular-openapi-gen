@@ -1,0 +1,38 @@
+<main>
+  <h1>{{ S.welcomeTitle }}</h1>
+  <p class="lead">{{ S.welcomeLead }}</p>
+
+  <section data-testid="welcome-steps">
+    <h2>{{ S.welcomeStartTitle }}</h2>
+    <ol>
+      @for (step of S.welcomeSteps; track $index) {
+        <li>
+          <strong>{{ step.title }}</strong>
+          <span>{{ step.text }}</span>
+        </li>
+      }
+    </ol>
+  </section>
+
+  <section class="demo" data-testid="welcome-demo">
+    <h2>{{ S.welcomeDemoTitle }}</h2>
+    <p>{{ S.welcomeDemoText }}</p>
+    <a class="primary" [href]="S.demoSite" target="_blank" rel="noopener">{{
+      S.demoSiteLabel
+    }}</a>
+  </section>
+
+  <section>
+    <h2>{{ S.welcomeDevTitle }}</h2>
+    <p>{{ S.welcomeDevText }}</p>
+  </section>
+
+  <section>
+    <h2>{{ S.welcomeSafeTitle }}</h2>
+    <ul>
+      @for (line of S.welcomeSafe; track $index) {
+        <li>{{ line }}</li>
+      }
+    </ul>
+  </section>
+</main>

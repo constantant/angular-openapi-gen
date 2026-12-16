@@ -7,6 +7,9 @@ import { readPack, type ReadPackResult } from '../read-pack';
 import { SITE_STORE } from '../site-store';
 import { S } from '../strings';
 
+/** Beside `app/app.html` in the extension (see scripts/build.mjs). */
+export const DEMO_PACK = '../demo/petstore.pack.json';
+
 /**
  * Loads a pack from a link or a file and hands it to the service worker, which checks it. An OpenAPI spec (JSON or
  * YAML; OpenAPI 3 or Swagger 2.0) is made into a pack first, and a scenario file of version 1 too.
@@ -54,6 +57,24 @@ import { S } from '../strings';
         </button>
       }
     </div>
+    @if (offerDemo()) {
+      <div class="demo" data-testid="demo-pack">
+        <p class="muted">{{ S.demoText }}</p>
+        <div class="row">
+          <button
+            type="button"
+            data-testid="add-demo"
+            [disabled]="loading()"
+            (click)="addDemo()"
+          >
+            {{ S.addDemo }}
+          </button>
+          <a [href]="S.demoSite" target="_blank" rel="noopener">{{
+            S.demoSiteLabel
+          }}</a>
+        </div>
+      </div>
+    }
   `,
   styles: `
     :host {
@@ -64,6 +85,15 @@ import { S } from '../strings';
       display: flex;
       gap: 8px;
       align-items: center;
+    }
+    .demo {
+      display: grid;
+      gap: 4px;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
+    }
+    .demo p {
+      margin: 0;
     }
     input[type='url'] {
       flex: 1;
@@ -98,6 +128,24 @@ export class AddPack {
       const response = await fetch(url);
       if (!response.ok) throw new Error(S.loadFailed(url, response.status));
       if (await this.hand(await response.text(), url)) this.url.set('');
+    } catch (error) {
+      this.store.showError(error);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  /** The Petstore demo pack shipped with the extension (offered when the site has no pack yet). */
+  readonly offerDemo = input(false);
+
+  protected async addDemo(): Promise<void> {
+    this.loading.set(true);
+    try {
+      const response = await fetch(DEMO_PACK);
+      if (!response.ok)
+        throw new Error(S.loadFailed(DEMO_PACK, response.status));
+      this.store.addPack(await response.json());
+      this.done.emit();
     } catch (error) {
       this.store.showError(error);
     } finally {

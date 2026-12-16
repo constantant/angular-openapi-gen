@@ -174,8 +174,7 @@ Playwright plan in a browser without the extension and compares status, content 
 served. Not built: v1 scenario JSON import (moved to phase 8 with the v1 migration), fields marked sensitive in a pack,
 and running the exported spec file itself in CI (the e2e checks the plan it is printed from).
 
-As built in phase 8 (contract drift and the v1 migration; AI, the usability check and the store listing are still
-open): the panels match each real JSON answer to an operation of the site's packs and check it against the pack's
+As built in phase 8 (contract drift and the v1 migration): the panels match each real JSON answer to an operation of the site's packs and check it against the pack's
 response schema for its status (`driftOf`, `@cfworker/json-schema`'s `Validator`). Traffic marks answers that do not
 fit, the inspector lists the problems by path and the shape differences from the pack's mock of that operation
 (`valueDiff`), and a Contract tab sums it up per operation. Packs are checked against their own schemas too
@@ -465,7 +464,9 @@ with `source: 'app'`.
 test suite in sync.
 
 **5. Usability check before release.** Two or three non-developers each get three tasks, with no
-help: reach a state, file a report, demo a feature. Release is gated on task completion.
+help: reach a state, file a report, demo a feature. Release is gated on task completion. The kit (script, tasks, what counts as done, what
+to note, how to decide) and the findings of a walkthrough before the sessions are in
+[devtools-v2-usability.md](devtools-v2-usability.md).
 
 **6. Optional visual regression** on key panel states, in both themes.
 
@@ -484,6 +485,14 @@ help: reach a state, file a report, demo a feature. Release is gated on task com
 
 Phases 1–2 are the foundation. After phase 4, testers and POs can already use it, which is earlier
 than the developer features. That ordering is deliberate.
+
+Onboarding and store listing (phase 8): a welcome page opens on install (four steps, the demo, the DevTools tab for
+developers), and the side panel offers **Add the demo pack** while a site has none: the generated Petstore pack,
+shipped in the extension, whose relative `/api/v3` works on the public Swagger Petstore page. The listing texts,
+permission justifications and privacy answers are in `tools/openapi-resource-devtools-v2/store/listing.md`, the
+privacy policy in its `PRIVACY.md`, and the `store-screenshots` target makes the screenshots. Still to do for 2.0.0:
+run the usability sessions, then the release build (name "OpenAPI Resource Mocks", version 2.0.0) uploaded to
+version 1's store item.
 
 ## Migration from v1
 
