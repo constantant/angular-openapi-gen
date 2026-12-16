@@ -75,6 +75,10 @@ nav {
 
 main {
   flex: 1 1 0;
+  // Holds the absolutely placed screen-reader labels (.visually-hidden) of the tab. Without it they are placed
+  // against the page, deep down a long situation list, and the whole page scrolls: the tabs slide off the top and
+  // the bottom of the panel stays empty.
+  position: relative;
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
