@@ -10,10 +10,12 @@ import {
  * Which panel this page is, and the tab it follows:
  * - `app.html?surface=side&tabId=N`: the side panel (opened from the toolbar icon);
  * - `app.html?surface=devtools`: the DevTools panel, following the inspected tab (`&tabId=N` outside DevTools);
+ * - `app.html?surface=welcome`: the first-run page;
  * - `app.html?surface=devtools&loopback=NAME`: no extension, a `BroadcastChannel` to a page that runs the runtime.
  */
 export interface PanelContext {
-  surface: 'side' | 'devtools';
+  /** `welcome`: the page opened on install (`app.html?surface=welcome`); it uses no connection. */
+  surface: 'side' | 'devtools' | 'welcome';
   tabId: number;
   loopback?: string;
 }
@@ -33,7 +35,11 @@ export const PANEL_CONTEXT = new InjectionToken<PanelContext>('PANEL_CONTEXT', {
     const loopback = params.get('loopback') ?? undefined;
     return {
       surface:
-        params.get('surface') === 'devtools' || devtools ? 'devtools' : 'side',
+        params.get('surface') === 'devtools' || devtools
+          ? 'devtools'
+          : params.get('surface') === 'welcome'
+            ? 'welcome'
+            : 'side',
       tabId: devtools
         ? devtools.inspectedWindow.tabId
         : Number(params.get('tabId')),

@@ -83,6 +83,8 @@ tools/
                               # problems marked in place, AI answers via @anthropic-ai/sdk /
                               # Chrome Prompt API / Ollama; same app); moves v1's storage into
                               # packs once;
+                              # welcome page on install, bundled Petstore demo pack; store listing (store/listing.md,
+                              # PRIVACY.md, store-screenshots target); usability kit docs/design/devtools-v2-usability.md;
                               # e2e loads it in Chromium (also api-explorer-e2e:e2e-extension-v2). See its README
 
   openapi-resource-devtools/  # Chrome Extension shell (manifest, content script, service worker,

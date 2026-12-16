@@ -91,6 +91,22 @@ states explain the next step in plain words; all texts are in `apps/devtools-pan
   errors, 5% time out, 0.5–4 s). It applies to the pack's API addresses only. Every run has a number ("Run N"): a
   reload replays the same failures in the same order; **New run** rolls a new one. The page's pill says "· chaos".
 
+## First run, demo pack and store listing
+
+- Installing opens a welcome page (`app/app.html?surface=welcome`, from `chrome.runtime.onInstalled`; updates open
+  nothing): pin the icon, open the app and click it, allow the site, add a pack. It also offers the demo and points
+  developers to the DevTools tab. It uses no connection.
+- While a site has no pack, the side panel offers **Add the demo pack**: the Petstore starter pack the generator
+  writes (`libs/petstore-data-access/src/api.pack.json`), copied into the extension as `demo/petstore.pack.json`.
+  Its API address is the spec's relative `/api/v3`, so it works on the public Swagger Petstore page
+  (https://petstore3.swagger.io/, "Try it out") and on api-explorer. Checked by hand on the live page; the e2e
+  (`e2e/onboarding.spec.ts`) runs it on the local Petstore fixture.
+- The Chrome Web Store listing (texts, permission justifications, privacy answers) is `store/listing.md`, the
+  privacy policy `PRIVACY.md`. `npx nx run openapi-resource-devtools-v2:store-screenshots` makes the five 1280×800
+  screenshots into `dist/tools/openapi-resource-devtools-v2-store/` (a demo shop, `e2e/fixtures/shop.html`, served
+  as `https://shop.example` with the side panel drawn beside it).
+- Release 2.0.0 is gated on the usability check: `docs/design/devtools-v2-usability.md`.
+
 ## The DevTools panel
 
 For developers, in their words. The top bar shows the site (with Allow / Turn off) and whether a page is connected;
@@ -173,6 +189,7 @@ npx nx e2e openapi-resource-devtools-v2     # builds the e2e variant and runs Pl
 npx nx run api-explorer-e2e:e2e-extension-v2  # the side panel and the Petstore starter pack against api-explorer's production build
 npx nx test devtools-panel-v2               # the panels app's unit tests (stores, side panel, DevTools panel, with a fake service worker)
 npx nx typecheck openapi-resource-devtools-v2
+npx nx run openapi-resource-devtools-v2:store-screenshots  # the Chrome Web Store screenshots
 ```
 
 The e2e variant (`build-e2e` → `dist/tools/openapi-resource-devtools-v2-e2e`) grants `localhost` and `127.0.0.1` in

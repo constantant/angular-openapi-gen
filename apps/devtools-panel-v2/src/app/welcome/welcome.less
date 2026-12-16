@@ -1,0 +1,73 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 40px 24px 64px;
+  display: grid;
+  gap: 24px;
+  line-height: 1.5;
+}
+
+h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+
+p,
+ul,
+ol {
+  margin: 0;
+}
+
+.lead {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+ol {
+  display: grid;
+  gap: 12px;
+  padding-left: 22px;
+}
+
+li strong {
+  display: block;
+}
+
+ul {
+  padding-left: 20px;
+}
+
+.demo {
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+a.primary {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+a.primary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

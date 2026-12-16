@@ -15,6 +15,7 @@ export const PETSTORE_PACK = join(workspaceRoot, 'libs/petstore-data-access/src/
 const PAGES: Record<string, string> = {
   '/site': 'site.html',
   '/petstore': 'petstore.html',
+  '/shop': 'shop.html',
 };
 
 const MIME: Record<string, string> = {

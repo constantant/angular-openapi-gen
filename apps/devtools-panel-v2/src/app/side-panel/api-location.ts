@@ -132,10 +132,16 @@ export class ApiLocation {
   /** Addresses the page's own requests point to, other than the one in use. */
   protected readonly suggestions = computed(() => {
     const current = this.resolved()?.base;
+    // A relative address (a spec's `/api/v3`) is the same as the suggestion on this site's origin.
+    const origin = this.store.origin();
+    const absolute =
+      current && origin
+        ? new URL(current, `${origin}/`).href.replace(/\/+$/, '')
+        : current;
     return suggestBaseUrls(
       packOperations(this.pack()),
       this.store.observed(),
-    ).filter((s) => s.baseUrl !== current);
+    ).filter((s) => s.baseUrl !== current && s.baseUrl !== absolute);
   });
 
   protected startEditing(): void {
