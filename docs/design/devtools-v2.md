@@ -200,6 +200,14 @@ own parse), and each `checkValue` problem against the pack's schema, placed by `
 readable path back to its place in the text; objects and arrays are marked at their opening bracket). The same
 problems are listed under the editor, in the form tab too. Tab is left to move focus, not to indent.
 
+Specs without a pack (phase 8): **Add a pack** also takes an OpenAPI spec (JSON or YAML, OpenAPI 3.x or Swagger 2.0).
+`specToPack` in `devtools-core` makes it into a pack with the generator's `--emitPack` situations and keys (a test
+checks this against the generated Petstore pack), its response schemas, and the first server as where the API is, so
+everything that works with a pack works with a spec. Answers are built from the schema: **Example from spec** and
+**Required only** in the value editor (`sampleValue`, `defaultValue`), and **From the spec** in Rules, which starts an
+answer for any operation of the site's packs and specs. A rule's schema is found by its key, else by its request's
+method and address, so a request mocked from Traffic gets one too.
+
 ### Concepts in plain language
 
 | Concept | Who sees it | What it is |
@@ -410,7 +418,7 @@ with `source: 'app'`.
 | What | Where |
 | --- | --- |
 | Packs, rules, settings | `chrome.storage.local` (small) |
-| Specs (parsed, indexed by operation) | IndexedDB |
+| Specs | made into packs when added (`specToPack`), so `chrome.storage.local` with `unlimitedStorage`; no separate spec store |
 | Recorded traffic for reports | page memory, then the panel; IndexedDB only while a report is being prepared |
 
 ### Panel app

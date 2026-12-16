@@ -25,6 +25,9 @@ const V1_NOTICE_KEY = 'oarm-v2:v1-notice-dismissed';
  * The everyday panel, opened from the toolbar icon: is API Mocks on for this site, which situations of which pack
  * are on, where the API is, and one click to turn it all off. For anyone testing the app, no DevTools needed.
  */
+/** Stale situations named in the line; the others are behind "and N more". */
+const STALE_LISTED = 3;
+
 @Component({
   selector: 'app-side-panel',
   imports: [
@@ -92,15 +95,16 @@ export class SidePanel {
     if (!pack) return [];
     return [...new Set(checkPack(pack).map((s) => s.situationId))];
   });
+  /** The titles of the stale situations: a few in the line, the rest when it is opened. */
   protected readonly staleTitles = computed(() => {
     const pack = this.pack();
     const ids = new Set(this.stale());
-    return (
-      pack?.situations
-        .filter((s) => ids.has(s.id))
-        .map((s) => s.title)
-        .join('; ') ?? ''
-    );
+    const titles =
+      pack?.situations.filter((s) => ids.has(s.id)).map((s) => s.title) ?? [];
+    return {
+      first: titles.slice(0, STALE_LISTED).join('; '),
+      rest: titles.slice(STALE_LISTED),
+    };
   });
 
   /** The one-time note that version 1's data was moved, until dismissed. */

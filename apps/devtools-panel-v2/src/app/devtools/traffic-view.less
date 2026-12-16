@@ -29,6 +29,9 @@
 .list {
   height: 100%;
   min-height: 120px;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  container-type: inline-size;
   border: 1px solid var(--line);
   border-radius: 6px;
 }
@@ -164,7 +167,6 @@ textarea {
 
 pre {
   margin: 0;
-  max-height: 320px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -223,5 +225,25 @@ summary {
 
   ul {
     padding-left: 18px;
+  }
+}
+
+// Narrow (the inspector is open, or DevTools is docked small): the URL keeps the room. The outcome becomes a dot
+// (its word stays for screen readers and as a tooltip) and the duration goes.
+@container (max-width: 420px) {
+  .row {
+    grid-template-columns: 10px 44px minmax(0, 1fr) 40px;
+  }
+
+  .badge {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+  }
+
+  .time {
+    display: none;
   }
 }

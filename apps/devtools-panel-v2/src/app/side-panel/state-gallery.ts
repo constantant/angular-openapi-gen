@@ -45,6 +45,8 @@ const capitalize = (text: string): string =>
  * and the edge cases of its example data (from the response schema the pack carries, else from the data itself).
  */
 export function galleryEndpoints(pack: Pack): GalleryEndpoint[] {
+  const known = galleries.get(pack);
+  if (known) return known;
   const endpoints = new Map<
     string,
     GalleryEndpoint & { example?: { value: unknown; status?: number } }
@@ -84,28 +86,43 @@ export function galleryEndpoints(pack: Pack): GalleryEndpoint[] {
       };
     }
   }
-  return [...endpoints.values()].map(({ example, ...endpoint }) => {
-    const schema = responseSchemaFor([pack], endpoint.key);
-    const variants = example
-      ? edgeCases(example.value, schema?.schema, schema?.root)
-      : [];
-    return {
-      ...endpoint,
-      states: [
-        ...endpoint.states,
-        { id: 'loading', title: S.loadingState, action: { loading: true } },
-        ...variants.map((variant) => ({
-          id: `edge:${variant.id}`,
-          title: variant.title,
-          action: {
-            value: variant.value,
-            ...(example?.status ? { status: example.status } : {}),
-          },
-        })),
-      ],
-    };
-  });
+  // The edge cases are worked out when an endpoint's states are first read: a pack made from a big spec has a
+  // thousand endpoints, and the gallery shows one.
+  const list = [...endpoints.values()].map(
+    ({ example, key, label, states: own }) => {
+      let states: GalleryState[] | undefined;
+      return {
+        key,
+        label,
+        get states(): GalleryState[] {
+          if (states) return states;
+          const schema = responseSchemaFor([pack], key);
+          const variants = example
+            ? edgeCases(example.value, schema?.schema, schema?.root)
+            : [];
+          states = [
+            ...own,
+            { id: 'loading', title: S.loadingState, action: { loading: true } },
+            ...variants.map((variant) => ({
+              id: `edge:${variant.id}`,
+              title: variant.title,
+              action: {
+                value: variant.value,
+                ...(example?.status ? { status: example.status } : {}),
+              },
+            })),
+          ];
+          return states;
+        },
+      };
+    },
+  );
+  galleries.set(pack, list);
+  return list;
 }
+
+/** Per pack: a pack that did not change is the same object across updates (see PackReceiver). */
+const galleries = new WeakMap<Pack, GalleryEndpoint[]>();
 
 /**
  * The state gallery: one endpoint of the pack, stepped through its states with Previous / Next, live on the page

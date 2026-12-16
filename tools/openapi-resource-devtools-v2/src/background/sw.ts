@@ -5,6 +5,7 @@
 import {
   PAGE_PORT,
   PANEL_PORT_PREFIX,
+  PackSender,
   isEnvelope,
   type PageShellMessage,
   type PanelNotice,
@@ -24,6 +25,14 @@ const pages = new Map<number, Page>();
 const panels = new Map<number, Set<chrome.runtime.Port>>();
 /** The site each panel last asked about packs for: it hears when they change. */
 const panelOrigins = new Map<chrome.runtime.Port, string>();
+
+/** Per panel: which packs it has, so each is sent whole once per revision. */
+const senders = new WeakMap<chrome.runtime.Port, PackSender>();
+function senderFor(port: chrome.runtime.Port): PackSender {
+  let sender = senders.get(port);
+  if (!sender) senders.set(port, (sender = new PackSender()));
+  return sender;
+}
 
 function notifyPanels(tabId: number, notice: PanelNotice): void {
   for (const panel of panels.get(tabId) ?? []) panel.postMessage({ kind: 'shell', message: notice });
@@ -91,7 +100,7 @@ async function refresh(origin?: string): Promise<void> {
   for (const [panel, panelOrigin] of panelOrigins) {
     if (origin !== undefined && panelOrigin !== origin) continue;
     const state = await packsState(panelOrigin, pageUrlOf(panelOrigin));
-    panel.postMessage({ kind: 'shell', message: { type: 'packs', packs: state } satisfies PanelNotice });
+    panel.postMessage({ kind: 'shell', message: { type: 'packs', packs: senderFor(panel).send(state) } satisfies PanelNotice });
   }
 }
 
@@ -108,6 +117,7 @@ async function handle(request: PanelRequest, tabId: number, port: chrome.runtime
     case 'disable-site':
       return { type: 'site', site: await disableSite(request.origin) };
     case 'get-packs':
+      if (request.fresh) senders.set(port, new PackSender()); // the panel lost track: send every pack whole
       break;
     case 'add-pack':
       await addPack(request.pack);
@@ -147,7 +157,7 @@ async function handle(request: PanelRequest, tabId: number, port: chrome.runtime
       break;
   }
   panelOrigins.set(port, request.origin);
-  return { type: 'packs', packs: await packsState(request.origin, pageUrlOf(request.origin)) };
+  return { type: 'packs', packs: senderFor(port).send(await packsState(request.origin, pageUrlOf(request.origin))) };
 }
 
 function connectPage(port: chrome.runtime.Port): void {

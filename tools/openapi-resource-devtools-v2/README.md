@@ -30,6 +30,19 @@ the format and how situations combine are in [devtools-core](../devtools-core/RE
 starter pack per lib with `--emitPack` (`libs/petstore-data-access/src/api.pack.json`).
 
 - **Load** a pack in the side panel from a link or a file. It is checked first; a broken one is refused with the reason.
+- **No pack? Load the API's OpenAPI spec** the same way (JSON or YAML; OpenAPI 3.x or Swagger 2.0). The panel makes a
+  pack from it (`specToPack` in devtools-core): the same starter situations and keys as the generator's `--emitPack`
+  (example data, empty list, each documented error, 401, slow; server unreachable, server error), the response schemas
+  for the form, edge cases, Contract and AI, and the spec's first server as where the API is. Only the component
+  schemas the responses use are kept. A spec example that does not fit its own schema is replaced with one made from
+  the schema, so a new pack does not start out stale. Reading and converting run in a Web Worker
+  (`read-pack.worker.ts`), so the panel stays responsive: GitHub's 9.5 MB spec (3,900 situations) loads in about
+  2 s. The extension has `unlimitedStorage`, so large packs fit.
+- **Big packs stay quick.** The service worker keeps packs in memory and writes them only when one changes
+  (switching a situation writes the site's setup alone). Each stored pack has a `revision`, and a panel gets a pack
+  whole once per revision, then as a reference (`PackSender` / `PackReceiver` in devtools-core), so what the panels
+  work out from a pack (its check against its schemas, the state gallery) is kept while it does not change. Only open
+  situation groups are drawn, and a pack's description is cut to two lines.
 - **Where the API is** comes from the pack's environment for the site. It can be set by hand, and the panel suggests
   it from the requests the page makes (`Use https://petstore.swagger.io/v2 (the page used it for 3 operations)`).
 - **Switch situations on** per site. They are kept in `chrome.storage.local` (`oarm_v2_packs`, `oarm_v2_setups`), so
@@ -97,7 +110,10 @@ a banner says when requests are waiting for an answer.
   the value; a JSON tab edits the text in CodeMirror (highlighting, folding, bracket matching; loaded on first use, a
   plain text area until then). The choice is remembered. Whatever the pack's schema does not allow is listed under the
   editor and underlined in the text where it is, as is the place where the text stops being JSON; **Format** indents
-  it. A traffic row hit by chaos is marked.
+  it. With a schema, **Example from spec** replaces the answer with one made from it (the spec's own examples where it
+  has them, every field filled) and **Required only** with just the required fields. The schema is found by the
+  endpoint's key in a pack, else by the request's method and address among the operations of the site's packs and
+  specs, so a request mocked from Traffic gets it too. A traffic row hit by chaos is marked.
 - **Rules**: every endpoint the page has (from the app, a pack or this panel), what it answers, catch mode, held
   requests, request count. Pick one to Respond / Fail (form or JSON, status, delay), or an **edge case** of its
   answer (one click: it is applied and answered), Network error, Timeout, Break,
@@ -107,6 +123,9 @@ a banner says when requests are waiting for an answer.
   answers, cases and answers in turn; it opens the page and leaves the checks to you), a **component test**
   (`mockEndpoint` per endpoint of a generated lib) or a **pack file**. Rules that hold requests (breakpoints) or that the
   app decides per request are left out, and the panel lists them. Open a replay first to export what a tester saw.
+- **From the spec** (Rules): every operation of the site's packs and specs, filtered by method, path or name. Pick
+  one: its rule (the app's own, or a new one that reaches the real API until an answer is set) opens with an example
+  made from the response schema, ready to change and Respond. The status field offers the documented statuses.
 - **Add from cURL** (Rules): paste a command ("Copy as cURL"); it adds a rule for its method and path, which reaches the
   real API until you set an answer.
 - **Contract**: real answers checked against the response schemas of the site's packs (packs generated with
@@ -133,7 +152,7 @@ It runs in three modes:
 - `app/app.html?surface=devtools&loopback=NAME`: no extension at all; talks over a `BroadcastChannel` to a page of the
   same origin that runs the runtime (`e2e/fixtures/loopback.html`). Handy for working on the panel without DevTools.
 
-Not yet: importing a spec directly (packs bring the schemas), and keeping a panel-made rule across reloads.
+Not yet: keeping a panel-made rule across reloads.
 
 ## Moving from version 1
 

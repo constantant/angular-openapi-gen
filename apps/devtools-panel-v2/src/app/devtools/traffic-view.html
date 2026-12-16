@@ -65,9 +65,12 @@
         (click)="select(entry)"
         (keydown.enter)="select(entry)"
       >
-        <span class="badge" [attr.data-outcome]="entry.outcome">{{
-          label(entry.outcome)
-        }}</span>
+        <span
+          class="badge"
+          [attr.data-outcome]="entry.outcome"
+          [title]="label(entry.outcome)"
+          >{{ label(entry.outcome) }}</span
+        >
         <span class="method">{{ entry.method }}</span>
         <span class="url" [title]="entry.url">{{ short(entry.url) }}</span>
         <span class="status"

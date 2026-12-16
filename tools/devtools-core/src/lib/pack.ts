@@ -70,8 +70,10 @@ export interface Pack {
    * JSON Schemas of the operations' responses, by operationId and status (`"200"`, `"404"`, `"default"`), for the
    * form editor and edge cases. `$ref`s point into {@link components}: the pack is the root they resolve against.
    */
-  operations?: Record<string, { responses: Record<string, unknown> }>;
+  operations?: Record<string, { responses: Record<string, unknown>; summary?: string }>;
   components?: { schemas?: Record<string, unknown> };
+  /** Set by the extension each time it stores the pack: the same revision is the same content. */
+  revision?: string;
 }
 
 /** A pack file that cannot be used; `message` says where and why, in words a person can act on. */

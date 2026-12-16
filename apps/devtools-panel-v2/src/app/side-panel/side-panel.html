@@ -118,7 +118,9 @@
           }}</span>
         </div>
         @if (pack.description) {
-          <p class="muted">{{ pack.description }}</p>
+          <p class="muted description" [title]="pack.description">
+            {{ pack.description }}
+          </p>
         }
         @if (activeElsewhere() > 0) {
           <p class="hint" data-testid="other-packs-on">
@@ -126,10 +128,26 @@
           </p>
         }
         @if (stale().length > 0) {
-          <p class="hint" data-testid="stale-situations" [title]="S.staleHint">
-            {{ S.staleSituations(stale().length) }}
-            <span class="muted">{{ staleTitles() }}</span>
-          </p>
+          <div
+            class="hint stale"
+            data-testid="stale-situations"
+            [title]="S.staleHint"
+          >
+            <p>
+              {{ S.staleSituations(stale().length) }}
+              <span class="muted">{{ staleTitles().first }}</span>
+            </p>
+            @if (staleTitles().rest.length > 0) {
+              <details data-testid="stale-more">
+                <summary>{{ S.andMore(staleTitles().rest.length) }}</summary>
+                <ul>
+                  @for (title of staleTitles().rest; track $index) {
+                    <li>{{ title }}</li>
+                  }
+                </ul>
+              </details>
+            }
+          </div>
         }
         <app-api-location
           [pack]="pack"

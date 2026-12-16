@@ -14,7 +14,7 @@ import {
   site,
   type FakeShell,
 } from '../../testing/fakes';
-import type { Pack } from '@angular-openapi-gen/devtools-core';
+import { specToPack, type Pack } from '@angular-openapi-gen/devtools-core';
 import { DevtoolsPanel } from './devtools-panel';
 
 describe('DevtoolsPanel', () => {
@@ -325,6 +325,214 @@ describe('DevtoolsPanel', () => {
     expect(testId('error')?.textContent).toContain(
       'This is not a cURL command',
     );
+  });
+
+  it('starts an answer from an operation of a spec, filled from its schema', async () => {
+    const pets = specToPack({
+      openapi: '3.0.3',
+      info: { title: 'Pets', version: '1' },
+      servers: [{ url: 'https://api.shop.test/v1' }],
+      paths: {
+        '/pets/{id}': {
+          get: {
+            operationId: 'getPet',
+            summary: 'Find a pet',
+            responses: {
+              200: {
+                description: 'ok',
+                content: {
+                  'application/json': {
+                    schema: { $ref: '#/components/schemas/Pet' },
+                  },
+                },
+              },
+              404: { description: 'Not found' },
+            },
+          },
+        },
+        '/orders': {
+          post: {
+            operationId: 'addOrder',
+            responses: {
+              201: { description: 'made' },
+              400: { description: 'bad' },
+            },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          Pet: {
+            type: 'object',
+            required: ['name'],
+            properties: {
+              id: { type: 'integer', example: 7 },
+              name: { type: 'string' },
+            },
+          },
+        },
+      },
+    });
+    await open();
+    shell.notify({
+      type: 'packs',
+      packs: packsState(ORIGIN, {
+        packs: [pets],
+        bases: {
+          pets: { base: 'https://api.shop.test/v1', environment: 'spec' },
+        },
+      }),
+    });
+    await render();
+    await click('[data-testid="tab-rules"]');
+    await click('[data-testid="add-from-spec"]');
+    const listed = () =>
+      [
+        ...el.querySelectorAll(
+          '[data-testid="spec-operations"] [data-operation]',
+        ),
+      ].map((b) => b.getAttribute('data-operation'));
+    expect(listed()).toEqual(['addOrder', 'getPet']);
+    expect($('[data-operation="getPet"]')?.textContent).toContain('Find a pet');
+    expect($('[data-operation="addOrder"]')?.textContent).toContain(
+      'no response schema',
+    );
+    const filter = testId('spec-filter') as HTMLInputElement;
+    filter.value = 'get pets';
+    filter.dispatchEvent(new Event('input'));
+    await render();
+    expect(listed()).toEqual(['getPet']);
+
+    await click('[data-operation="getPet"]');
+    expect(last(shell.commands)).toEqual({
+      type: 'register',
+      endpoint: {
+        key: 'GET_PET',
+        rule: {
+          method: 'GET',
+          baseUrl: 'https://api.shop.test/v1',
+          path: '/pets/{id}',
+        },
+      },
+    });
+    shell.setSnapshot({
+      ...emptySnapshot(),
+      rules: [
+        {
+          id: 'r9',
+          key: 'GET_PET',
+          source: 'tool',
+          rule: {
+            method: 'GET',
+            baseUrl: 'https://api.shop.test/v1',
+            path: '/pets/{id}',
+          },
+          overridden: false,
+          dynamic: false,
+          catchMode: false,
+          state: {
+            status: 'idle',
+            value: undefined,
+            error: undefined,
+            progress: undefined,
+            requestCount: 0,
+          },
+          held: [],
+        },
+      ] as unknown as RuntimeSnapshot['rules'],
+    });
+    await render();
+    expect(testId('spec-operations')).toBeNull();
+    expect(testId('rule-editor')?.getAttribute('data-key')).toBe('GET_PET');
+    await click('[data-testid="rule-value-json"]');
+    expect(JSON.parse(jsonText(testId('rule-value')) ?? '')).toEqual({
+      id: 7,
+      name: 'example',
+    });
+    expect(
+      [...el.querySelectorAll('#rule-statuses option')].map((o) =>
+        o.getAttribute('value'),
+      ),
+    ).toEqual(['200']);
+
+    await click('[data-testid="rule-value-required"]');
+    expect(JSON.parse(jsonText(testId('rule-value')) ?? '')).toEqual({
+      name: '',
+    });
+    await click('[data-testid="rule-value-sample"]');
+    await click('[data-action="respond"]');
+    expect(last(shell.commands)).toEqual({
+      type: 'set-behavior',
+      key: 'GET_PET',
+      behavior: { value: { id: 7, name: 'example' } },
+    });
+  });
+
+  it('finds the schema of a request mocked from Traffic by its address', async () => {
+    const pets = specToPack({
+      openapi: '3.0.3',
+      info: { title: 'Pets', version: '1' },
+      servers: [{ url: 'https://api.shop.test/v1' }],
+      paths: {
+        '/pets': {
+          get: {
+            operationId: 'listPets',
+            responses: {
+              200: {
+                description: 'ok',
+                content: {
+                  'application/json': {
+                    schema: { type: 'array', items: { type: 'string' } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    await open({
+      rules: [
+        {
+          id: 'r1',
+          key: 'GET api.shop.test/v1/pets',
+          source: 'tool',
+          rule: {
+            method: 'GET',
+            baseUrl: 'https://api.shop.test',
+            path: '/v1/pets',
+          },
+          behavior: { value: [1] },
+          overridden: false,
+          dynamic: false,
+          catchMode: false,
+          state: {
+            status: 'idle',
+            value: undefined,
+            error: undefined,
+            progress: undefined,
+            requestCount: 1,
+          },
+          held: [],
+        },
+      ] as unknown as RuntimeSnapshot['rules'],
+    });
+    shell.notify({
+      type: 'packs',
+      packs: packsState(ORIGIN, {
+        packs: [pets],
+        bases: {
+          pets: { base: 'https://api.shop.test/v1', environment: 'spec' },
+        },
+      }),
+    });
+    await render();
+    await click('[data-testid="tab-rules"]');
+    await click('li[data-key="GET api.shop.test/v1/pets"]');
+    // The spec says strings: the number is marked, and the spec fills a list of strings.
+    expect(testId('rule-value-problems')?.textContent).toContain('[0]');
+    await click('[data-testid="rule-value-sample"]');
+    expect(testId('rule-value-problems')).toBeNull();
   });
 
   describe('contract', () => {

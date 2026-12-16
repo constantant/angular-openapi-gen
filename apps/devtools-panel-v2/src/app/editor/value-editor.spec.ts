@@ -224,4 +224,21 @@ describe('ValueEditor', () => {
     await click('[data-add-row="items"]');
     expect(host.value()).toEqual({ count: 2, items: [{ id: 1 }, { id: 1 }] });
   });
+
+  it('fills the answer from the schema: an example, or only what is required', async () => {
+    await click('[data-testid="body-sample"]');
+    expect(host.value()).toEqual({
+      name: 'example',
+      status: 'available',
+      born: '2025-01-01',
+      price: 1.5,
+      vaccinated: true,
+      tags: [{ label: 'example' }],
+    });
+    await click('[data-testid="body-required"]');
+    expect(host.value()).toEqual({ name: '', status: 'available' });
+    host.schema.set(undefined);
+    await render();
+    expect($('[data-testid="body-sample"]')).toBeNull();
+  });
 });

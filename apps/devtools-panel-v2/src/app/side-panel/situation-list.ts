@@ -38,27 +38,30 @@ interface Group {
         (toggle)="remember(group, $event)"
       >
         <summary>{{ S.groupOn(group.name, group.on) }}</summary>
-        <ul>
-          @for (situation of group.situations; track situation.id) {
-            <li>
-              <label class="situation">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  [attr.data-situation]="situation.id"
-                  [checked]="active().has(situation.id)"
-                  (change)="toggle(situation, $any($event.target).checked)"
-                />
-                <span class="text">
-                  <span class="title">{{ situation.title }}</span>
-                  @if (situation.description) {
-                    <small>{{ situation.description }}</small>
-                  }
-                </span>
-              </label>
-            </li>
-          }
-        </ul>
+        <!-- Only open groups are drawn: a pack made from a big spec has thousands of situations. -->
+        @if (isOpen(group)) {
+          <ul>
+            @for (situation of group.situations; track situation.id) {
+              <li>
+                <label class="situation">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    [attr.data-situation]="situation.id"
+                    [checked]="active().has(situation.id)"
+                    (change)="toggle(situation, $any($event.target).checked)"
+                  />
+                  <span class="text">
+                    <span class="title">{{ situation.title }}</span>
+                    @if (situation.description) {
+                      <small>{{ situation.description }}</small>
+                    }
+                  </span>
+                </label>
+              </li>
+            }
+          </ul>
+        }
       </details>
     } @empty {
       <p class="muted" data-testid="no-match">{{ S.noMatch }}</p>

@@ -138,12 +138,17 @@ export class TrafficView {
   protected readonly answerError = signal('');
   /** The response schema from a pack, for the status typed (an error status gets the error schema). */
   protected readonly answerSchema = computed(() => {
-    const key = this.selected()?.key;
-    return key
+    const entry = this.selected();
+    return entry
       ? responseSchemaFor(
           this.site.packs()?.packs ?? [],
-          key,
+          entry.key,
           Number(this.answerStatus()) || undefined,
+          {
+            index: this.contract.index(),
+            method: entry.method,
+            url: entry.url,
+          },
         )
       : undefined;
   });

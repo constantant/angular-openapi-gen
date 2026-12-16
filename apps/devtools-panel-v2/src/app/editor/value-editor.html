@@ -17,6 +17,26 @@
   >
     {{ S.json }}
   </button>
+  @if (hasSchema()) {
+    <span class="fill" role="group" [attr.aria-label]="S.fillFromSpec">
+      <button
+        type="button"
+        [attr.data-testid]="testId() + '-sample'"
+        [title]="S.fillSampleHint"
+        (click)="fill('sample')"
+      >
+        {{ S.fillSample }}
+      </button>
+      <button
+        type="button"
+        [attr.data-testid]="testId() + '-required'"
+        [title]="S.fillRequiredHint"
+        (click)="fill('required')"
+      >
+        {{ S.fillRequired }}
+      </button>
+    </span>
+  }
   @if (mode() === 'form' && !hasSchema()) {
     <span class="muted" [title]="S.noSchemaHint">{{ S.noSchema }}</span>
   }

@@ -12,6 +12,8 @@ import {
 import {
   MAX_PROBLEMS,
   checkValue,
+  defaultValue,
+  sampleValue,
   locateJson,
   type ContractProblem,
   type Pack,
@@ -123,6 +125,17 @@ export class ValueEditor {
         S.notJsonValue(error instanceof Error ? error.message : String(error)),
       );
     }
+  }
+
+  /** Replaces the answer with one made from the schema: every field filled, or only the required ones. */
+  protected fill(kind: 'sample' | 'required'): void {
+    const ref = this.schema();
+    if (!ref) return;
+    this.value.set(
+      kind === 'sample'
+        ? sampleValue(ref.schema, ref.root)
+        : defaultValue(ref.schema, ref.root),
+    );
   }
 
   protected formatText(): void {

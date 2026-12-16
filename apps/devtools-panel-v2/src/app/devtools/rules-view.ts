@@ -15,13 +15,20 @@ import {
   edgeCases,
   endpointsFromRules,
   parseCurl,
+  humanize,
+  operationFor,
+  responseKeyFor,
   responseSchemaFor,
+  sampleValue,
   toPack,
   toPlaywrightSpec,
   toVitestSnippet,
   type EdgeCase,
+  type IndexedOperation,
+  type RequestTarget,
 } from '@angular-openapi-gen/devtools-core';
 import { AiGenerate } from '../ai/ai-generate';
+import { CONTRACT_STORE } from '../contract-store';
 import { ValueEditor } from '../editor/value-editor';
 import { BROWSER, PANEL_CONTEXT } from '../panel-context';
 import { RUNTIME_STORE } from '../runtime-store';
@@ -47,9 +54,47 @@ export class RulesView {
   protected readonly METHODS = METHODS;
   protected readonly runtime = inject(RUNTIME_STORE);
   private readonly site = inject(SITE_STORE);
+  private readonly contract = inject(CONTRACT_STORE);
   private readonly browser = inject(BROWSER);
   private readonly tabId = inject(PANEL_CONTEXT).tabId;
   private readonly save = inject(SAVE_FILE);
+  /** Whether the "From the spec" list is open, and what it is filtered by. */
+  protected readonly showSpec = signal(false);
+  protected readonly specFilter = signal('');
+  /** Every operation of the site's packs and specs, to start an answer from. */
+  protected readonly specOperations = computed(() => {
+    const packs = this.site.packs()?.packs ?? [];
+    const words = this.specFilter()
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+    return this.contract
+      .index()
+      .map((op) => {
+        const pack = packs.find((p) => p.id === op.packId);
+        const summary =
+          pack?.operations?.[op.operationId]?.summary ??
+          humanize(op.operationId);
+        return {
+          op,
+          summary,
+          pack: pack?.name ?? op.packId,
+          hasSchema: !!pack?.operations?.[op.operationId],
+          text: `${op.method} ${op.path} ${op.operationId} ${summary} ${op.tag ?? ''}`.toLowerCase(),
+        };
+      })
+      .filter((item) => words.every((word) => item.text.includes(word)))
+      .sort(
+        (a, b) =>
+          a.pack.localeCompare(b.pack) ||
+          a.op.path.localeCompare(b.op.path) ||
+          a.op.method.localeCompare(b.op.method),
+      );
+  });
+  protected readonly contractIndexEmpty = computed(
+    () => this.contract.index().length === 0,
+  );
   /** Whether the "Add from cURL" form is open, and what is typed in it. */
   protected readonly showCurl = signal(false);
   protected readonly curl = signal('');
@@ -84,14 +129,29 @@ export class RulesView {
   protected readonly valueError = signal('');
   /** The response schema from a pack, when the rule is a pack's endpoint (a failure gets the error schema). */
   protected readonly schema = computed(() => {
-    const key = this.selectedKey();
-    return key
+    const rule = this.selected();
+    return rule
       ? responseSchemaFor(
           this.site.packs()?.packs ?? [],
-          key,
+          rule.key,
           this.status() || undefined,
+          this.target(rule),
         )
       : undefined;
+  });
+  /** The statuses the spec documents for the selected rule's operation, for the status field. */
+  protected readonly statuses = computed(() => {
+    const rule = this.selected();
+    const operation = rule
+      ? operationFor(
+          this.site.packs()?.packs ?? [],
+          rule.key,
+          this.target(rule),
+        )
+      : undefined;
+    return Object.keys(operation?.responses ?? {}).filter((code) =>
+      /^\d{3}$/.test(code),
+    );
   });
   protected readonly showCases = signal(false);
   /** Variants of the value being edited: open the list to see them. */
@@ -106,6 +166,15 @@ export class RulesView {
   protected readonly showAdd = linkedSignal(() => this.adding());
 
   protected readonly label = behaviorLabel;
+
+  /** Where a rule's requests go, to find its operation when no pack rule has its key. */
+  private target(rule: RuleSnapshot): RequestTarget {
+    return {
+      index: this.contract.index(),
+      method: rule.rule.method === '*' ? 'GET' : rule.rule.method,
+      url: rule.rule.baseUrl + rule.rule.path,
+    };
+  }
   protected readonly where = (rule: RuleSnapshot): string =>
     `${rule.rule.method.toUpperCase()} ${shortUrl(rule.rule.baseUrl + rule.rule.path, this.site.origin())}`;
 
@@ -167,6 +236,48 @@ export class RulesView {
       .run({ type: 'unregister', key: rule.key })
       .catch(() => undefined);
     if (this.selectedKey() === rule.key) this.selectedKey.set(undefined);
+  }
+
+  /**
+   * Starts an answer for an operation of a pack or spec: its rule (the app's own, or a new one answered by the real
+   * API until an answer is set here) is shown with an example made from the spec, ready to change and send.
+   */
+  protected async fromSpec(op: IndexedOperation): Promise<void> {
+    const rules = this.runtime.rules();
+    let key =
+      op.key && rules.some((r) => r.key === op.key) ? op.key : undefined;
+    if (!key) {
+      key = op.key ?? `${op.method} ${new URL(op.base).host}${op.path}`;
+      const registered = await this.runtime
+        .run({
+          type: 'register',
+          endpoint: {
+            key,
+            rule: { method: op.method, baseUrl: op.base, path: op.path },
+          },
+        })
+        .then(() => true)
+        .catch(() => false);
+      if (!registered) return;
+    }
+    this.showSpec.set(false);
+    this.specFilter.set('');
+    this.selectedKey.set(key);
+    const rule = this.selected();
+    const behavior = rule?.behavior;
+    if (behavior && ('value' in behavior || 'error' in behavior)) return; // it answers already: keep that
+    const operation = operationFor(this.site.packs()?.packs ?? [], key, {
+      index: [op],
+      method: op.method,
+      url: op.base + op.path,
+    });
+    const code = operation ? responseKeyFor(operation.responses) : undefined;
+    if (!operation || !code) return;
+    // Read both first, so the new rule's starting values are in place before they are replaced.
+    this.value();
+    this.status();
+    this.value.set(sampleValue(operation.responses[code], operation.pack));
+    if (/^\d{3}$/.test(code) && code !== '200') this.status.set(Number(code));
   }
 
   /** A rule for the request of a cURL command, answered by the real API until an answer is set here. */

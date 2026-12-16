@@ -4,6 +4,7 @@ import {
   driftOf,
   operationIndex,
   type DriftResult,
+  type IndexedOperation,
   type Pack,
   type StaleAnswer,
 } from '@angular-openapi-gen/devtools-core';
@@ -27,6 +28,8 @@ export interface ContractStore {
   readonly drifts: Signal<ReadonlyMap<string, DriftResult>>;
   readonly operations: Signal<readonly OperationContract[]>;
   readonly stale: Signal<ReadonlyArray<StaleAnswer & { packId: string }>>;
+  /** The operations of the site's packs, located for the site: which operation a request is. */
+  readonly index: Signal<readonly IndexedOperation[]>;
 }
 
 export const CONTRACT_STORE = new InjectionToken<ContractStore>(
@@ -110,7 +113,7 @@ export const CONTRACT_STORE = new InjectionToken<ContractStore>(
         ),
       );
 
-      return { drifts, operations, stale };
+      return { drifts, operations, stale, index };
     },
   },
 );

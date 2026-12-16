@@ -20,7 +20,8 @@
     "activeTab",
     "scripting",
     "sidePanel",
-    "storage"
+    "storage",
+    "unlimitedStorage"
   ],
   "optional_host_permissions": [
     "<all_urls>"
