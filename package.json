@@ -23,6 +23,7 @@
     "@angular/platform-server": "~22.3.3",
     "@angular/router": "~22.3.3",
     "@angular/ssr": "~22.3.1",
+    "@anthropic-ai/sdk": "^1.21.0",
     "@cfworker/json-schema": "^4.1.8",
     "@codemirror/commands": "^6.11.2",
     "@codemirror/lang-json": "^6.0.2",

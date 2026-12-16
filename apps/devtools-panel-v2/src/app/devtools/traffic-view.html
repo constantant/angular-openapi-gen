@@ -204,6 +204,12 @@
             [(error)]="answerError"
             [schema]="answerSchema()"
           />
+          <app-ai-generate
+            [schema]="answerSchema()"
+            [example]="answerBody()"
+            [operation]="entry.method + ' ' + entry.url"
+            (generated)="answerBody.set($event)"
+          />
           <div class="actions">
             <button type="submit" class="primary" data-action="respond">
               {{ S.respond }}

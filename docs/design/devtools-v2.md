@@ -183,6 +183,16 @@ fit, the inspector lists the problems by path and the shape differences from the
 traffic log keeps; nothing is checked while no panel is open. Version 1's data moves into packs (see Migration from
 v1).
 
+AI generation port (phase 8): the v1 loop (prompt → reply → JSON → validate → up to two repairs) is
+`generateValue` in `devtools-core`, checked with the same `checkValue` as drift, so `$ref`s resolve against the
+pack's components and only the components used are sent. The panels app has the providers and settings
+(`apps/devtools-panel-v2/src/app/ai/`): Claude through the official `@anthropic-ai/sdk` (browser mode, the user's
+key, `claude-opus-5-5` by default at low effort, server-side refusal fallback; loaded lazily), Chrome's Prompt API
+and Ollama, as in v1. Structured outputs are not used: they reject recursive schemas and numeric and length limits,
+which specs have; the validate-and-repair loop covers them. The control sits under the value editor in Rules and the
+held-request editor (developers only; not in the side panel). The e2e answers the Messages API from Playwright and
+checks what is sent: the schema and the words, nothing from the page.
+
 ### Concepts in plain language
 
 | Concept | Who sees it | What it is |

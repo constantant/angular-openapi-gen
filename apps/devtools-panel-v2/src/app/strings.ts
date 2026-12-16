@@ -295,6 +295,43 @@ export const S = {
     value: 'has another value',
   } as Record<'missing' | 'extra' | 'type' | 'value', string>,
 
+  // AI generation.
+  aiTitle: 'Describe an answer (AI)',
+  aiPrompt: 'For example: three sold-out pets with long names',
+  aiGenerate: 'Generate',
+  aiCancel: 'Stop',
+  aiUseExample: 'Use the current answer as an example (it is sent too)',
+  aiWorking: (attempt: number) =>
+    attempt <= 1
+      ? 'Writing an answer…'
+      : `Fixing what did not fit the spec (try ${attempt})…`,
+  aiStillWrong:
+    'The answer is in the editor, but it still does not fit the spec here:',
+  aiPrivacy:
+    'Sent: the response schema and your words. Not sent: the page, its traffic or the current answer (unless ticked).',
+  aiSettings: 'AI settings',
+  aiProvider: 'Model',
+  aiProviders: {
+    anthropic: 'Claude (your Anthropic API key)',
+    chrome: 'Chrome built-in (Gemini Nano, on this computer)',
+    ollama: 'Ollama (on this computer)',
+  },
+  aiKey: 'Anthropic API key',
+  aiModel: 'Model name',
+  aiKeyHint:
+    'The key is kept in this extension on this computer, and sent only to api.anthropic.com. Use one you can revoke.',
+  aiOllamaUrl: 'Ollama address',
+  aiOllamaHint:
+    'Start Ollama with OLLAMA_ORIGINS="chrome-extension://*" so the extension may call it.',
+  aiChrome: (state: string) =>
+    !state
+      ? 'Uses the model built into Chrome, when the browser has it.'
+      : state === 'available'
+        ? 'Ready.'
+        : state === 'unsupported'
+          ? 'This browser has no built-in Prompt API.'
+          : `Chrome says: ${state}.`,
+
   // Import (developers' panel).
   fromCurl: 'Add from cURL',
   curlLabel: 'cURL command',

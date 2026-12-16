@@ -1,0 +1,125 @@
+@if (schema()) {
+  <details class="ai" data-testid="ai">
+    <summary>{{ S.aiTitle }}</summary>
+    <form (submit)="$event.preventDefault(); generate()">
+      <input
+        type="text"
+        data-testid="ai-prompt"
+        [attr.aria-label]="S.aiPrompt"
+        [placeholder]="S.aiPrompt"
+        [value]="prompt()"
+        (input)="prompt.set($any($event.target).value)"
+        [disabled]="busy()"
+      />
+      @if (busy()) {
+        <button type="button" data-action="ai-cancel" (click)="cancel()">
+          {{ S.aiCancel }}
+        </button>
+      } @else {
+        <button type="submit" class="primary" data-action="ai-generate">
+          {{ S.aiGenerate }}
+        </button>
+      }
+    </form>
+    <label class="check">
+      <input
+        type="checkbox"
+        data-testid="ai-use-example"
+        [checked]="useExample()"
+        (change)="useExample.set($any($event.target).checked)"
+      />
+      {{ S.aiUseExample }}
+    </label>
+    @if (busy()) {
+      <p class="muted" data-testid="ai-busy" role="status">
+        {{ S.aiWorking(attempt()) }}
+      </p>
+    }
+    @if (error()) {
+      <p class="warning" data-testid="ai-error" role="alert">{{ error() }}</p>
+    }
+    @if (problems().length > 0) {
+      <div class="warning" data-testid="ai-problems">
+        <p>{{ S.aiStillWrong }}</p>
+        <ul>
+          @for (problem of problems(); track $index) {
+            <li>{{ problem }}</li>
+          }
+        </ul>
+      </div>
+    }
+    <p class="muted">{{ S.aiPrivacy }}</p>
+
+    <details class="settings" data-testid="ai-settings">
+      <summary>{{ S.aiSettings }}</summary>
+      <label>
+        {{ S.aiProvider }}
+        <select
+          data-testid="ai-provider"
+          [value]="settings.settings().provider"
+          (change)="setProvider($any($event.target).value)"
+        >
+          <option value="anthropic">{{ S.aiProviders.anthropic }}</option>
+          <option value="chrome">{{ S.aiProviders.chrome }}</option>
+          <option value="ollama">{{ S.aiProviders.ollama }}</option>
+        </select>
+      </label>
+      @switch (settings.settings().provider) {
+        @case ('anthropic') {
+          <label>
+            {{ S.aiKey }}
+            <input
+              type="password"
+              autocomplete="off"
+              data-testid="ai-key"
+              [value]="settings.settings().anthropicKey"
+              (change)="
+                settings.update({ anthropicKey: $any($event.target).value })
+              "
+            />
+          </label>
+          <label>
+            {{ S.aiModel }}
+            <input
+              type="text"
+              data-testid="ai-model"
+              [value]="settings.settings().anthropicModel"
+              (change)="
+                settings.update({ anthropicModel: $any($event.target).value })
+              "
+            />
+          </label>
+          <p class="muted">{{ S.aiKeyHint }}</p>
+        }
+        @case ('ollama') {
+          <label>
+            {{ S.aiOllamaUrl }}
+            <input
+              type="url"
+              [value]="settings.settings().ollamaUrl"
+              (change)="
+                settings.update({ ollamaUrl: $any($event.target).value })
+              "
+            />
+          </label>
+          <label>
+            {{ S.aiModel }}
+            <input
+              type="text"
+              [value]="settings.settings().ollamaModel"
+              (change)="
+                settings.update({ ollamaModel: $any($event.target).value })
+              "
+            />
+          </label>
+          <p class="muted">{{ S.aiOllamaHint }}</p>
+        }
+        @case ('chrome') {
+          <p class="muted" data-testid="ai-chrome">
+            {{ S.aiChrome(chrome()) }}
+          </p>
+        }
+      }
+    </details>
+  </details>
+}

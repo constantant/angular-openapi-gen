@@ -74,7 +74,8 @@ tools/
   openapi-resource-devtools-v2/ # v2 extension (preview, not released): optional host permissions, relay-only SW,
                               # packs and situations per site, page indicator + badge, side panel (toolbar icon,
                               # apps/devtools-panel-v2; Report and Open replay), DevTools panel (traffic, rules,
-                              # breakpoints, export, cURL, Contract tab with drift; same app); moves v1's storage into
+                              # breakpoints, export, cURL, Contract tab with drift, AI answers via @anthropic-ai/sdk /
+                              # Chrome Prompt API / Ollama; same app); moves v1's storage into
                               # packs once;
                               # e2e loads it in Chromium (also api-explorer-e2e:e2e-extension-v2). See its README
 
