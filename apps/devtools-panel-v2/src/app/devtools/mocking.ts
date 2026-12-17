@@ -10,7 +10,10 @@ import type {
 export function shortUrl(url: string, pageOrigin?: string): string {
   try {
     const parsed = new URL(url);
-    const rest = parsed.pathname + parsed.search;
+    // A rule's path template keeps its {params}: URL() escapes the braces.
+    const rest =
+      parsed.pathname.replace(/%7B/gi, '{').replace(/%7D/gi, '}') +
+      parsed.search;
     return parsed.origin === pageOrigin ? rest : parsed.host + rest;
   } catch {
     return url;

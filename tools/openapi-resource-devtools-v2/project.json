@@ -94,6 +94,22 @@
       "metadata": {
         "description": "Makes the Chrome Web Store screenshots (1280\u00d7800) into dist/tools/openapi-resource-devtools-v2-store."
       }
+    },
+    "guide-media": {
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        "build-e2e"
+      ],
+      "outputs": [
+        "{projectRoot}/guide/media"
+      ],
+      "options": {
+        "command": "playwright test --config=guide/playwright.config.ts",
+        "cwd": "{projectRoot}"
+      },
+      "metadata": {
+        "description": "Makes the user guide's screenshots and GIFs (guide/README.md) into guide/media; needs ffmpeg."
+      }
     }
   }
 }

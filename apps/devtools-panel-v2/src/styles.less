@@ -93,6 +93,12 @@ button,
     border-color: var(--accent);
     background: var(--accent);
     color: var(--accent-fg);
+
+    // The plain hover background is light: on a primary button it hid the white label.
+    &:hover:not(:disabled) {
+      background: var(--accent);
+      filter: brightness(1.12);
+    }
   }
 
   &.quiet {

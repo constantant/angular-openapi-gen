@@ -85,6 +85,7 @@ tools/
                               # packs once;
                               # welcome page on install, bundled Petstore demo pack; store listing (store/listing.md,
                               # PRIVACY.md, store-screenshots target); usability kit docs/design/devtools-v2-usability.md;
+                              # user guide guide/README.md with screenshots and GIFs (guide-media target, needs ffmpeg);
                               # e2e loads it in Chromium (also api-explorer-e2e:e2e-extension-v2). See its README
 
   openapi-resource-devtools/  # Chrome Extension shell (manifest, content script, service worker,

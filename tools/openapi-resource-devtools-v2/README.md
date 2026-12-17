@@ -4,6 +4,10 @@ Phases 2–4 of the [v2 design](../../docs/design/devtools-v2.md): the extension
 side panel. It is built and tested here but **not released**: the shipped extension is still v1 (`tools/openapi-resource-devtools`),
 and this one replaces it once the v2 panel reaches parity. Both can be loaded side by side.
 
+**Using it?** Read the [user guide](guide/README.md): every feature, with screenshots and GIFs, for testers, product
+owners and developers. Its pictures are made by `npx nx run openapi-resource-devtools-v2:guide-media` (needs `ffmpeg`),
+which drives the e2e build through `guide/capture.ts` and rewrites `guide/media/`.
+
 ## What is in it
 
 | Part | File | Job |
