@@ -53,6 +53,10 @@ describe('mocking helpers', () => {
       'api.shop.test/v1/cart',
     );
     expect(shortUrl('not a url')).toBe('not a url');
+    // a rule's path template, not an escaped URL
+    expect(
+      shortUrl('https://shop.test/api/pet/{petId}', 'https://shop.test'),
+    ).toBe('/api/pet/{petId}');
   });
 
   it('mocks a request with the rule it matched, or a new rule for its method and path', () => {

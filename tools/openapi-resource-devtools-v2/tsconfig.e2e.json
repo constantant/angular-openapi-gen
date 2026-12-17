@@ -16,6 +16,7 @@
   "include": [
     "e2e/**/*.ts",
     "store/**/*.ts",
+    "guide/**/*.ts",
     "playwright.config.ts"
   ]
 }
