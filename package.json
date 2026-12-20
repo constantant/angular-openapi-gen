@@ -56,7 +56,7 @@
     "@nx/workspace": "24.1.1",
     "@playwright/test": "^1.66.0",
     "@scalar/openapi-upgrader": "^0.5.7",
-    "@schematics/angular": "~22.3.0",
+    "@schematics/angular": "~22.3.2",
     "@swc-node/register": "~1.12.1",
     "@swc/core": "~1.16.30",
     "@swc/helpers": "~0.5.24",
