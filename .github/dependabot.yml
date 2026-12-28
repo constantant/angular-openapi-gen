@@ -10,6 +10,12 @@ updates:
       - dependencies
     commit-message:
       prefix: chore
+    ignore:
+      # TypeScript is held by its consumers: @angular/compiler-cli needs ">=6.0 <6.1",
+      # typescript-eslint "<6.1.0", and 7.x has no JavaScript API for Nx to use.
+      # Raise this together with an Angular upgrade that supports a newer one.
+      - dependency-name: "typescript"
+        versions: [">=6.1"]
     groups:
       # Angular and Nx are tightly version-locked across many packages —
       # group each family so they bump together in a single, reviewable PR.

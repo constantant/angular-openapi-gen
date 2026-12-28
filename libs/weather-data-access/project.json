@@ -1,0 +1,7 @@
+{
+  "name": "weather-data-access",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/weather-data-access/src",
+  "projectType": "library",
+  "tags": ["type:data-access", "scope:weather"]
+}
